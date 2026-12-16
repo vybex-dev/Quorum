@@ -1,8 +1,10 @@
 import { makeConfig } from './sim/config.js';
 import { createWorld, tickWorld, kick } from './sim/world.js';
 import { lawStats, stateHash } from './sim/metrics.js';
+import { computeRifts } from './sim/rifts.js';
+import { inspectAgent } from './sim/inspect.js';
 
-let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null;
+let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null, selected = null;
 
 function advance() {
   tickWorld(world);
@@ -13,6 +15,7 @@ function advance() {
 function init({ seed, rule }) {
   world = createWorld(makeConfig({ seed, protocol: { rule } }));
   checkpoint = null;
+  selected = null;
   const { agents, graph, field } = world;
   const edges = graph.flatMap((links, i) => links.filter((l) => l.to > i).map((l) => [i, l.to]));
   postMessage({ type: 'init', x: agents.x, y: agents.y, zealot: agents.zealot, edges, field, config: world.config });
@@ -28,6 +31,8 @@ function snapshot() {
     objects: objects.map(({ x, y, r }) => ({ x, y, r })),
     stats: agents.committed.map(lawStats),
     checkpoint,
+    rifts: computeRifts(world.field, agents.committed, world.laws, world.config.rifts.weights),
+    inspected: selected === null ? null : inspectAgent(world, selected),
   });
 }
 
@@ -49,5 +54,12 @@ onmessage = ({ data }) => {
   else if (data.type === 'pause') { paused = data.paused; snapshot(); }
   else if (data.type === 'speed') speed = data.speed;
   else if (data.type === 'step') { advance(); snapshot(); }
+  else if (data.type === 'select') { selected = data.agent; snapshot(); }
+  else if (data.type === 'vote') {
+    // Run up to and including the next protocol step.
+    const step = world.step;
+    while (world.step === step) advance();
+    snapshot();
+  }
   else if (data.type === 'kick') { kick(world); snapshot(); }
 };

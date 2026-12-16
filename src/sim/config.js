@@ -11,6 +11,7 @@ export const defaultConfig = {
     friction: { levels: 32, min: 0, max: 1 },
   },
   objects: { count: 20 },
+  rifts: { weights: [1, 1] }, // one weight per law
 };
 
 export function makeConfig(overrides = {}) {

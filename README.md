@@ -1,4 +1,4 @@
-# Quorum (milestone M0)
+# Quorum (milestone M1)
 
 A universe where gravity and friction are decided by agents voting.
 
@@ -6,7 +6,7 @@ A universe where gravity and friction are decided by agents voting.
 
 1. Install Node.js 20 or newer (the LTS version from nodejs.org).
 2. Open a terminal in this folder. There is no `npm install` step.
-3. `npm test` should report 8 passing tests.
+3. `npm test` should report 12 passing tests.
 4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
 
 Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
@@ -14,7 +14,9 @@ Opening index.html by double-clicking does not work: browsers block modules and 
 ## Controls
 
 - Cell colour: law in force there. Dot colour: that agent's belief. White-ringed square: zealot.
-- "Levels" prints each belief as a number. Point at the world to inspect an agent.
+- Glowing lines are rifts: thicker and brighter means a bigger difference, over both laws.
+- "Levels" prints each belief as a number. Click the world to inspect an agent.
+- Space pauses. While paused, "." steps one tick and "v" steps one vote.
 - The seed and rule are in the URL, so a link recreates the starting universe (kicks are not in the URL).
 
 ## Experiments

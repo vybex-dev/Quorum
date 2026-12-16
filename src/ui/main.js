@@ -4,7 +4,7 @@ import { levelToValue, LAWS } from '../sim/config.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('world'), ctx = canvas.getContext('2d');
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
-const view = { law: 0, links: false, numbers: false };
+const view = { law: 0, links: false, numbers: false, rifts: true };
 const params = new URLSearchParams(location.search);
 let scene, frame, paused = false, fps = 0, frames = 0, since = performance.now();
 
@@ -26,6 +26,8 @@ worker.onmessage = ({ data }) => {
     $('hash').textContent = data.checkpoint ? `${data.checkpoint.hash} at tick ${data.checkpoint.tick}` : '–';
     $('tick').textContent = data.tick;
     const s = data.stats[view.law];
+    $('riftLength').textContent = data.rifts.length;
+    showInspector(data.inspected);
     $('stats').textContent = `${s.distinct} distinct values, most common is level ${s.top} (${Math.round(s.share * 100)}% of agents)`;
   }
 };
@@ -35,32 +37,57 @@ $('rule').onchange = restart;
 $('seed').onkeydown = (e) => { if (e.key === 'Enter') restart(); };
 $('law').onchange = (e) => { view.law = Number(e.target.value); };
 $('links').onchange = (e) => { view.links = e.target.checked; };
+$('rifts').onchange = (e) => { view.rifts = e.target.checked; };
 $('numbers').onchange = (e) => { view.numbers = e.target.checked; };
 $('speed').onchange = (e) => worker.postMessage({ type: 'speed', speed: Number(e.target.value) });
-$('pause').onclick = () => {
-  paused = !paused;
+function setPaused(value) {
+  paused = value;
   $('pause').textContent = paused ? 'Resume' : 'Pause';
   worker.postMessage({ type: 'pause', paused });
+  $('step').disabled = $('vote').disabled = !paused;
+}
+$('pause').onclick = () => setPaused(!paused);
+$('vote').onclick = () => worker.postMessage({ type: 'vote' });
+document.onkeydown = (e) => {
+  if (['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
+  else if (paused && e.key === '.') worker.postMessage({ type: 'step' });
+  else if (paused && e.key === 'v') worker.postMessage({ type: 'vote' });
+  else if (e.key === 'Escape') worker.postMessage({ type: 'select', agent: null });
 };
 $('step').onclick = () => { if (paused) worker.postMessage({ type: 'step' }); };
 $('kick').onclick = () => worker.postMessage({ type: 'kick' });
 
-canvas.onpointermove = (e) => {
-  if (!scene || !frame) return;
+// The nearest agent to the pointer: the one whose law applies there.
+function agentUnder(e) {
   const box = canvas.getBoundingClientRect();
   const px = ((e.clientX - box.left) / box.width) * canvas.width;
   const py = ((e.clientY - box.top) / box.height) * canvas.height;
-  const { field, config } = scene;
-  const c = Math.min(field.cols - 1, Math.floor(px / field.cell)), r = Math.min(field.rows - 1, Math.floor(py / field.cell));
-  const a = field.owner[r * field.cols + c];
-  $('hover').textContent = `Agent ${a}: ` + LAWS.map((id, l) =>
-    `${id} belief ${frame.belief[l][a]}, law ${frame.committed[l][a]} (${levelToValue(config.laws[id], frame.committed[l][a]).toFixed(2)})`).join(' | ');
-};
+  const { field } = scene;
+  const c = Math.min(field.cols - 1, Math.max(0, Math.floor(px / field.cell)));
+  const r = Math.min(field.rows - 1, Math.max(0, Math.floor(py / field.cell)));
+  return field.owner[r * field.cols + c];
+}
+canvas.onclick = (e) => { if (scene) worker.postMessage({ type: 'select', agent: agentUnder(e) }); };
+$('close').onclick = () => worker.postMessage({ type: 'select', agent: null });
+
+function showInspector(a) {
+  $('inspector').hidden = !a;
+  if (!a) return;
+  const value = (l, level) => `${level} (${levelToValue(scene.config.laws[LAWS[l]], level).toFixed(2)})`;
+  const role = [a.zealot && 'zealot', a.observer && 'observer'].filter(Boolean).join(', ') || 'ordinary';
+  $('title').textContent = `Agent ${a.id}`;
+  $('traits').textContent = `${role}. Persuadability ${a.persuadability.toFixed(2)}. Group of ${a.groupSize} agents.`;
+  $('beliefs').innerHTML = LAWS.map((id, l) =>
+    `<tr><th>${id}</th><td>${value(l, a.belief[l])}</td><td>${value(l, a.committed[l])}</td><td>${Math.min(a.stable[l], a.commitAfter)}/${a.commitAfter}</td></tr>`).join('');
+  $('heard').innerHTML = a.heard.map((m) =>
+    `<tr><th>Agent ${m.from}</th><td>${m.delay}</td><td>${m.values[0]}</td><td>${m.values[1]}</td></tr>`).join('');
+}
 
 function render(now) {
   frames++;
   if (now - since >= 1000) { fps = Math.round((frames * 1000) / (now - since)); $('fps').textContent = fps; frames = 0; since = now; }
-  if (scene && frame) draw(ctx, scene, frame, view);
+  if (scene && frame) draw(ctx, scene, frame, view, now);
   requestAnimationFrame(render);
 }
 restart();

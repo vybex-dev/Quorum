@@ -10,3 +10,11 @@
 - Balls come to rest as friction drains energy, so there is a "Kick balls" input. It is logged by tick for replay.
 - Tests use Node's built-in runner instead of Vitest, and there is no bundler: nothing to install.
 - Drop probability is left out until M2.
+
+# Decisions (M1)
+
+- Rift effects are cosmetic only (section 8.2). No impulses or strain yet.
+- Rifts are drawn for any difference; strength sets width and brightness. Weights are 1 per law.
+- Rifts are derived from committed values and are not part of the state hash.
+- Inspector "messages" are the neighbour values read at the last vote, since M0 has no message queue.
+- "Step vote" was added because one tick usually changes no beliefs.

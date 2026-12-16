@@ -6,7 +6,27 @@ export function colour(t) {
   return `rgb(${c.join(',')})`;
 }
 
-export function draw(ctx, scene, frame, view) {
+// Glowing boundaries. Width and brightness both grow with the difference.
+function drawRifts(ctx, field, rifts, time) {
+  const { cell } = field;
+  ctx.lineCap = 'round';
+  for (const [c, r, vertical, strength] of rifts.edges) {
+    const s = Math.min(1, strength);
+    const shimmer = 0.8 + 0.2 * Math.sin(time / 180 + c * 1.7 + r * 2.3);
+    const hue = 300 + 40 * Math.sin(time / 600 + (c + r) * 0.4);
+    ctx.beginPath();
+    ctx.moveTo(c * cell, r * cell);
+    ctx.lineTo(c * cell + (vertical ? 0 : cell), r * cell + (vertical ? cell : 0));
+    ctx.strokeStyle = `hsla(${hue}, 100%, 65%, ${(0.1 + 0.35 * s) * shimmer})`;
+    ctx.lineWidth = 3 + 9 * s;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(255, 255, 255, ${(0.15 + 0.75 * s) * shimmer})`;
+    ctx.lineWidth = 0.5 + 2.5 * s;
+    ctx.stroke();
+  }
+}
+
+export function draw(ctx, scene, frame, view, time) {
   const { config, field, x, y, edges, zealot } = scene;
   const { width, height } = config.world;
   const law = view.law;
@@ -22,6 +42,8 @@ export function draw(ctx, scene, frame, view) {
     }
   }
   ctx.globalAlpha = 1;
+
+  if (view.rifts) drawRifts(ctx, field, frame.rifts, time);
 
   if (view.links) {
     ctx.strokeStyle = 'rgba(255,255,255,0.18)';
@@ -43,6 +65,20 @@ export function draw(ctx, scene, frame, view) {
     ctx.fill();
     ctx.stroke();
     if (view.numbers) { ctx.fillStyle = '#fff'; ctx.fillText(frame.belief[law][i], x[i], y[i] - 11); }
+  }
+
+  const picked = frame.inspected;
+  if (picked) {
+    const i = picked.id;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const { from } of picked.heard) { ctx.moveTo(x[i], y[i]); ctx.lineTo(x[from], y[from]); }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x[i], y[i], 16, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.stroke();
   }
 
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
