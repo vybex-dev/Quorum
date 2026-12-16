@@ -3,7 +3,8 @@ import { createRng } from './rng.js';
 import { buildGraph, cutLinks, healLinks, findGroups } from './graph.js';
 import { buildField } from './field.js';
 import { createObjects, stepPhysics } from './physics.js';
-import { gossipStep } from './protocols/gossip.js';
+import { protocols } from './protocols/index.js';
+import { createMailbox } from './network.js';
 
 export function createWorld(config) {
   const rng = createRng(config.seed);
@@ -24,8 +25,9 @@ export function createWorld(config) {
   };
   const depth = config.network.latency[1] + 1;
   const graph = buildGraph(x, y, config.network, rng);
-  return {
+  const world = {
     config, rng, agents, laws, graph,
+    chosen: new Map(), violations: 0, // safety bookkeeping for quorum protocols
     groups: findGroups(graph),
     cutX: null, // where the last cut was made, or null when healed
     flips: 0, // committed-value changes since the start
@@ -35,6 +37,10 @@ export function createWorld(config) {
     tick: 0, step: 0,
     inputs: [], // log of player inputs: { tick, type }
   };
+  world.mail = createMailbox(world);
+  world.protocol = protocols[config.protocol.name]();
+  world.protocol.init(world);
+  return world;
 }
 
 function applyEvent(world, event) {
@@ -46,11 +52,16 @@ function applyEvent(world, event) {
     world.cutX = null;
   }
   world.groups = findGroups(world.graph);
+  world.mail.reroute();
+  world.protocol.onLinksChanged(world);
 }
 
 export function tickWorld(world) {
   for (const event of world.config.events) if (event.tick === world.tick) applyEvent(world, event);
-  if (world.tick % world.config.protocol.stepInterval === 0) gossipStep(world);
+  if (world.tick % world.config.protocol.stepInterval === 0) {
+    world.protocol.step(world);
+    if (world.protocol.name !== 'gossip') world.step++;
+  }
   stepPhysics(world);
   world.tick++;
 }

@@ -12,9 +12,11 @@ export function inspectAgent(world, i) {
     persuadability: agents.persuadability[i],
     zealot: !!agents.zealot[i],
     observer: !!agents.observer[i],
+    status: world.protocol.info(i),
+    messages: world.mail.recent[i].slice().reverse(),
     groupSize: world.groups.sizes[world.groups.group[i]],
     // What each neighbour was saying at the last protocol step (the vote samples some of them).
-    heard: s < 0 ? [] : graph[i].map(({ to, delay, up }) => ({
+    heard: s < 0 || world.protocol.name !== 'gossip' ? [] : graph[i].map(({ to, delay, up }) => ({
       from: to, delay, up,
       values: history[(s - Math.min(delay, s)) % depth].map((law) => law[to]),
     })),

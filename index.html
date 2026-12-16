@@ -11,7 +11,7 @@
   #legend { display: inline-block; width: 140px; height: 10px; }
   input[type=text] { width: 130px; }
   #inspector { margin-top: 10px; }
-  #inspector[hidden] { display: none; }
+  #inspector[hidden], table[hidden] { display: none; }
   #charts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
   figure { margin: 0; width: 340px; max-width: 100%; }
   #charts canvas { aspect-ratio: 340 / 120; background: none; }
@@ -23,6 +23,8 @@
 <body>
 <div class="bar">
   <label>Seed <input type="text" id="seed"></label>
+  <label>Cosmology <select id="cosmology"><option value="gossip">Democracy (gossip)</option><option value="raft">Monarchy (Raft)</option><option value="paxos">Senate (Paxos)</option></select></label>
+  <label><input type="checkbox" id="splitBrain"> Split-brain</label>
   <label>Rule <select id="rule"><option value="plurality">Plurality</option><option value="median">Median</option></select></label>
   <button id="restart">Restart</button>
   <button id="pause">Pause</button>
@@ -52,7 +54,8 @@
   <strong id="title"></strong> <button id="close">Close</button>
   <div id="traits"></div>
   <table><thead><tr><th>Law</th><th>Belief</th><th>Committed</th><th>Stable steps</th></tr></thead><tbody id="beliefs"></tbody></table>
-  <table><thead><tr><th>Neighbour (3 sampled per vote)</th><th>Delay (votes)</th><th>Gravity</th><th>Friction</th></tr></thead><tbody id="heard"></tbody></table>
+  <table id="heardTable"><thead><tr><th>Neighbour (3 sampled per vote)</th><th>Delay (votes)</th><th>Gravity</th><th>Friction</th></tr></thead><tbody id="heard"></tbody></table>
+  <table id="messageTable"><thead><tr><th>Recent message from</th><th>Kind</th><th>Vote step</th></tr></thead><tbody id="messages"></tbody></table>
 </section>
 <h3>Metrics</h3>
 <div>Time to consensus: <span id="consensus"></span></div>

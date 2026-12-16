@@ -8,22 +8,28 @@ const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'mod
 const view = { law: 0, links: false, numbers: false, rifts: true };
 const params = new URLSearchParams(location.search);
 const charts = createCharts($('charts'));
+let chartsAt = 0;
 let scene, frame, paused = false, fps = 0, frames = 0, since = performance.now();
 
 $('seed').value = params.get('seed') || 'quorum-0001';
 $('rule').value = params.get('rule') === 'median' ? 'median' : 'plurality';
+$('cosmology').value = ['raft', 'paxos'].includes(params.get('cosmology')) ? params.get('cosmology') : 'gossip';
+$('splitBrain').checked = params.get('split') === '1';
 $('legend').style.background = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(colour)})`;
 
 function restart() {
   const seed = $('seed').value.trim() || 'quorum-0001', rule = $('rule').value;
-  history.replaceState(null, '', `?${new URLSearchParams({ seed, rule })}`);
+  const name = $('cosmology').value, splitBrain = $('splitBrain').checked;
+  history.replaceState(null, '', `?${new URLSearchParams({ seed, rule, cosmology: name, split: splitBrain ? 1 : 0 })}`);
+  $('rule').disabled = name !== 'gossip';
+  $('splitBrain').disabled = name === 'gossip';
   scene = frame = null;
-  worker.postMessage({ type: 'init', seed, rule });
+  worker.postMessage({ type: 'init', seed, rule, name, splitBrain });
 }
 
 worker.onmessage = ({ data }) => {
   if (data.type === 'init') scene = data;
-  else {
+  else if (scene) { // drop frames left over from the previous universe
     frame = data;
     $('hash').textContent = data.checkpoint ? `${data.checkpoint.hash} at tick ${data.checkpoint.tick}` : '–';
     $('tick').textContent = data.tick;
@@ -38,6 +44,8 @@ worker.onmessage = ({ data }) => {
 
 $('restart').onclick = restart;
 $('rule').onchange = restart;
+$('cosmology').onchange = restart;
+$('splitBrain').onchange = restart;
 $('seed').onkeydown = (e) => { if (e.key === 'Enter') restart(); };
 $('law').onchange = (e) => { view.law = Number(e.target.value); };
 $('links').onchange = (e) => { view.links = e.target.checked; };
@@ -83,9 +91,13 @@ function showInspector(a) {
   const value = (l, level) => `${level} (${levelToValue(scene.config.laws[LAWS[l]], level).toFixed(2)})`;
   const role = [a.zealot && 'zealot', a.observer && 'observer'].filter(Boolean).join(', ') || 'ordinary';
   $('title').textContent = `Agent ${a.id}`;
-  $('traits').textContent = `${role}. Persuadability ${a.persuadability.toFixed(2)}. Group of ${a.groupSize} agents.`;
+  $('traits').textContent = `${role}. Persuadability ${a.persuadability.toFixed(2)}. Group of ${a.groupSize} agents. ${a.status}`;
+  const gossip = scene.config.protocol.name === 'gossip';
+  $('heardTable').hidden = !gossip;
+  $('messageTable').hidden = gossip;
+  $('messages').innerHTML = a.messages.map((m) => `<tr><th>Agent ${m.from}</th><td>${m.kind}</td><td>${m.step}</td></tr>`).join('');
   $('beliefs').innerHTML = LAWS.map((id, l) =>
-    `<tr><th>${id}</th><td>${value(l, a.belief[l])}</td><td>${value(l, a.committed[l])}</td><td>${Math.min(a.stable[l], a.commitAfter)}/${a.commitAfter}</td></tr>`).join('');
+    `<tr><th>${id}</th><td>${value(l, a.belief[l])}</td><td>${value(l, a.committed[l])}</td><td>${gossip ? `${Math.min(a.stable[l], a.commitAfter)}/${a.commitAfter}` : '–'}</td></tr>`).join('');
   $('heard').innerHTML = a.heard.map((m) =>
     `<tr><th>Agent ${m.from}</th><td>${m.delay}</td><td>${m.up ? m.values[0] : 'link cut'}</td><td>${m.up ? m.values[1] : 'link cut'}</td></tr>`).join('');
 }
@@ -93,7 +105,7 @@ function showInspector(a) {
 function render(now) {
   frames++;
   if (now - since >= 1000) { fps = Math.round((frames * 1000) / (now - since)); $('fps').textContent = fps; frames = 0; since = now; }
-  if (scene && frame) { draw(ctx, scene, frame, view, now); drawCharts(charts, frame.samples, view.law); }
+  if (scene && frame) { draw(ctx, scene, frame, view, now); if (now - chartsAt > 250) { drawCharts(charts, frame.samples, view.law); chartsAt = now; } }
   requestAnimationFrame(render);
 }
 restart();

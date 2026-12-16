@@ -23,8 +23,8 @@ function advance() {
   if (world.tick % 600 === 0) checkpoint = { hash: stateHash(world), tick: world.tick };
 }
 
-function init({ seed, rule }) {
-  world = createWorld(makeConfig({ seed, protocol: { rule } }));
+function init({ seed, rule, name, splitBrain }) {
+  world = createWorld(makeConfig({ seed, protocol: { rule, name, splitBrain } }));
   checkpoint = null;
   selected = null;
   samples = [];
@@ -45,6 +45,7 @@ function snapshot() {
     stats: agents.committed.map(lawStats),
     checkpoint,
     samples, consensus,
+    leaders: world.protocol.leaders(),
     cutX: world.cutX,
     down: world.graph.flatMap((links, i) => links.filter((l) => !l.up && l.to > i).map((l) => [i, l.to])),
     rifts: computeRifts(world.field, agents.committed, world.laws, world.config.rifts.weights),

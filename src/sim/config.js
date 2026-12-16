@@ -5,7 +5,7 @@ export const defaultConfig = {
   world: { width: 1600, height: 900, cell: 25 },
   agents: { count: 200, observerRatio: 0.1, zealotRatio: 0.02 },
   network: { topology: 'small-world', k: 6, rewire: 0.1, latency: [1, 3], drop: 0 },
-  protocol: { name: 'gossip', rule: 'plurality', stepInterval: 6, sample: 3, mutation: 0.005, commitAfter: 5 },
+  protocol: { name: 'gossip', rule: 'plurality', stepInterval: 6, sample: 3, mutation: 0.005, commitAfter: 5, splitBrain: false, proposeRate: 0.03 },
   laws: {
     gravity_strength: { levels: 32, min: 0, max: 2 },
     friction: { levels: 32, min: 0, max: 1 },

@@ -28,3 +28,13 @@
 - Link drop probability is supported, default 0.
 - Saved universes and CSV export from the browser are left for M7.
 - Fix: each vote now samples 3 random neighbours, as section 7.5 says. M0 and M1 read all neighbours, which froze the world into small patches and hid the effect of cuts and heals. 0 means read all.
+
+# Decisions (M3)
+
+- Quorum protocols send real messages over the shortest path of up links; delay is the sum of link latencies. Messages caught by a cut are lost. Gossip still uses its history buffer.
+- Quorum is a majority of all 200 agents, or of the current group in split-brain mode.
+- Raft: one leader and one log for all laws, and only the latest log entry is kept.
+- Paxos: each law has its own numbered rounds. Agents occasionally send what they have learned to a neighbour so healed groups catch up.
+- Paxos proposal rate is 0.03 per vote across the whole population, so that rounds usually finish.
+- Zealots keep their belief but vote and acknowledge like everyone else.
+- Raft election timeouts are spread over a wide window (T to 9T): with 200 agents a narrow one caused repeated split votes and a slow first law.

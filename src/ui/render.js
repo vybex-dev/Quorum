@@ -7,23 +7,27 @@ export function colour(t) {
 }
 
 // Glowing boundaries. Width and brightness both grow with the difference.
+// Edges are grouped by strength so the canvas strokes a few long paths instead of thousands.
+const BANDS = 4;
 function drawRifts(ctx, field, rifts, time) {
   const { cell } = field;
-  ctx.lineCap = 'round';
+  const paths = Array.from({ length: BANDS }, () => new Path2D());
   for (const [c, r, vertical, strength] of rifts.edges) {
-    const s = Math.min(1, strength);
-    const shimmer = 0.8 + 0.2 * Math.sin(time / 180 + c * 1.7 + r * 2.3);
-    const hue = 300 + 40 * Math.sin(time / 600 + (c + r) * 0.4);
-    ctx.beginPath();
-    ctx.moveTo(c * cell, r * cell);
-    ctx.lineTo(c * cell + (vertical ? 0 : cell), r * cell + (vertical ? cell : 0));
-    ctx.strokeStyle = `hsla(${hue}, 100%, 65%, ${(0.1 + 0.35 * s) * shimmer})`;
+    const path = paths[Math.min(BANDS - 1, Math.floor(strength * BANDS))];
+    path.moveTo(c * cell, r * cell);
+    path.lineTo(c * cell + (vertical ? 0 : cell), r * cell + (vertical ? cell : 0));
+  }
+  ctx.lineCap = 'square';
+  paths.forEach((path, band) => {
+    const s = (band + 0.5) / BANDS;
+    const shimmer = 0.8 + 0.2 * Math.sin(time / 180 + band * 1.7);
+    ctx.strokeStyle = `hsla(${300 + 40 * Math.sin(time / 600 + band)}, 100%, 65%, ${(0.1 + 0.35 * s) * shimmer})`;
     ctx.lineWidth = 3 + 9 * s;
-    ctx.stroke();
+    ctx.stroke(path);
     ctx.strokeStyle = `rgba(255, 255, 255, ${(0.15 + 0.75 * s) * shimmer})`;
     ctx.lineWidth = 0.5 + 2.5 * s;
-    ctx.stroke();
-  }
+    ctx.stroke(path);
+  });
 }
 
 export function draw(ctx, scene, frame, view, time) {
@@ -84,6 +88,17 @@ export function draw(ctx, scene, frame, view, time) {
     ctx.fill();
     ctx.stroke();
     if (view.numbers) { ctx.fillStyle = '#fff'; ctx.fillText(frame.belief[law][i], x[i], y[i] - 11); }
+  }
+
+  // White diamond: a Raft leader, or a Paxos agent with a proposal in flight.
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 3;
+  for (const i of frame.leaders) {
+    ctx.beginPath();
+    ctx.moveTo(x[i], y[i] - 18); ctx.lineTo(x[i] + 18, y[i]);
+    ctx.lineTo(x[i], y[i] + 18); ctx.lineTo(x[i] - 18, y[i]);
+    ctx.closePath();
+    ctx.stroke();
   }
 
   const picked = frame.inspected;

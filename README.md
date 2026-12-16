@@ -1,4 +1,4 @@
-# Quorum (milestone M2)
+# Quorum (milestone M3)
 
 A universe where gravity and friction are decided by agents voting.
 
@@ -18,6 +18,8 @@ Opening index.html by double-clicking does not work: browsers block modules and 
 - "Levels" prints each belief as a number. Click the world to inspect an agent.
 - The network is cut down the middle at tick 3000 and healed at tick 9000 (50 s and 150 s at speed 1). "Cut network" and "Heal" do it on demand. Clicks are not saved in the URL.
 - The metrics panel follows the law chosen under "Show". Point at a chart to read old values.
+- "Cosmology" picks the protocol. A white diamond marks a Raft leader or a Paxos proposer. "Split-brain" lets each side of a cut form its own majority.
+- `node scripts/compare.js 10` measures the three cosmologies side by side.
 - Space pauses. While paused, "." steps one tick and "v" steps one vote.
 - The seed and rule are in the URL, so a link recreates the starting universe (kicks are not in the URL).
 
