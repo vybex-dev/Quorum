@@ -11,6 +11,12 @@
   #legend { display: inline-block; width: 140px; height: 10px; }
   input[type=text] { width: 130px; }
   #inspector { margin-top: 10px; }
+  #scenarioPanel { margin-top: 10px; padding: 8px 12px; border: 1px solid #444; max-width: 1600px; }
+  #scenarioPanel[hidden], #result[hidden], #whisper[hidden] { display: none; }
+  #scenarioPanel p { margin: 4px 0; }
+  #result { margin-top: 6px; padding: 6px 10px; border: 2px solid #fff; font-weight: bold; }
+  #whisper { margin: 8px 0; padding: 6px 0; border-top: 1px solid #444; }
+  progress { width: 200px; vertical-align: middle; }
   #inspector[hidden], table[hidden] { display: none; }
   #charts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
   figure { margin: 0; width: 340px; max-width: 100%; }
@@ -41,6 +47,23 @@
   <label><input type="checkbox" id="links"> Links</label>
   <label><input type="checkbox" id="numbers"> Levels</label>
 </div>
+<div class="bar">
+  <label>Scenario <select id="scenario"><option value="">Free play</option></select></label>
+  <button id="retry" hidden>Retry</button>
+  <label><input type="checkbox" id="size"> Dot size = persuadability</label>
+</div>
+<section id="scenarioPanel" hidden>
+  <strong id="scTitle"></strong> <span id="scCosmology"></span>
+  <p id="scBrief"></p>
+  <p><strong>Goal:</strong> <span id="scGoal"></span>. <span id="scHint"></span></p>
+  <div>
+    <progress id="scProgress" max="1" value="0"></progress> <span id="scShare"></span>
+    &middot; Time left <span id="scTime"></span> s
+    &middot; Whispers <span id="scWhispers">0</span>
+    &middot; Collateral rift cells <span id="scCollateral">0</span>
+  </div>
+  <div id="result" role="status" hidden></div>
+</section>
 <canvas id="world" width="1600" height="900"></canvas>
 <div class="bar" style="margin-top:8px">
   <span>Level 0 <span id="legend"></span> <span id="levelMax">31</span></span>
@@ -55,6 +78,13 @@
 <section id="inspector" hidden>
   <strong id="title"></strong> <button id="close">Close</button>
   <div id="traits"></div>
+  <div id="whisper">
+    <strong>Whisper</strong>
+    <select id="wLaw"></select>
+    <select id="wLevel"></select>
+    <button id="wGo">Whisper to this agent</button>
+    <span id="wState"></span>
+  </div>
   <table><thead><tr><th>Law</th><th>Belief</th><th>Committed</th><th>Stable steps</th></tr></thead><tbody id="beliefs"></tbody></table>
   <table id="heardTable"><thead id="heardHead"></thead><tbody id="heard"></tbody></table>
   <table id="messageTable"><thead><tr><th>Recent message from</th><th>Kind</th><th>Vote step</th></tr></thead><tbody id="messages"></tbody></table>

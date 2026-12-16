@@ -62,3 +62,20 @@
 - Which cell's persistence applies: the one containing the mean position.
 - Physics has its own seeded stream (`physicsRng`, seed + ":physics") for collapse and kicks. Sharing the vote stream let objects in one half change votes in the other half and broke the cut-isolation test. Both streams are in the state hash, and fog is too.
 - Sight overlay and direction arrows are drawing aids only and are not part of the state.
+
+# Decisions (M6)
+
+- Whisper (section 9.2): the agent adopts with probability equal to its persuadability, using the vote stream (`world.rng`), and never if it is a zealot. Adopting sets the belief and resets the stable-step counter; the whisper does not touch committed values, so what it does next is entirely the protocol's business. No protocol needed an `onWhisper` hook.
+- "Only one whisper can be active at a time" is read as the 120-tick cooldown: the next whisper is allowed 120 ticks after the last one. Refused whispers (cooldown or invalid) change nothing and are not logged. The adoption roll happens even for zealots so the random stream does not depend on who is chosen.
+- Inputs are replayed with `replayInput` (kick, whisper, partition, heal). `whisperReadyAt` is part of the state hash.
+- Gossip cannot be pushed by whispers: a lone heretic is outvoted and drops the belief within a few votes, and repeated whispers at a stalemate border did not move it in six seeds. So the scenarios use Paxos, Raft and PBFT, where one agent or a few votes can change the outcome. Gossip scenarios (for instance inverting gravity over the northern half) need a world already at a tipping point and are left for later.
+- Scenarios start from a prepared world: every law uniform except the ones the story needs, no mutation, 2% zealots, then the protocol is restarted from that state. Fixed seeds, so a scenario is the same puzzle every time. `startScenario(id, seed)` takes another seed for tests.
+- Goal: 95% of eligible agents (honest ones only in Byzantine Invasion) committed to the target level, unbroken for 180 ticks. Time to goal is the tick at which that final run began. Time limits: 120, 150, 120, 180 and 240 seconds.
+- Score: max(0, 1000 - 2 x seconds - 75 x whispers - collateral). Collateral is the most rift cells (edges between cells with different committed values) ever seen on laws other than the target law, sampled every 30 ticks. A scenario is lost when time runs out, and a loss scores 0.
+- Lone Prophet and Frozen Realm use `proposeRate` 3 (instead of 0.03) so that a single dissatisfied agent proposes within about ten seconds; at the default it would take minutes.
+- Frozen Realm: the cut is at x = 700, which leaves 87 agents in the west, fewer than the 101 needed. Heal is the only Architect action offered, and the network heals by itself at 60 seconds.
+- Byzantine Invasion: liars hold a neutral belief on the target law so they cannot flip anything by themselves, and the other laws are uniform, so any rift on them is the player's doing.
+- Opening a scenario preselects the target law and level in the whisper row, shows that law on the map, and turns on "Dot size = persuadability". The sim and UI never read a clock for scenarios: the timer counts ticks.
+- Dot size scales with persuadability (3 to 12 units), a shape cue, not only colour.
+- Fix (M5): Raft's first log entry held two zeros, so it never voted on the three new laws. It now holds one entry per law.
+- Fix (M5): Raft's first log entry used to be all zeros, which every Raft world briefly committed on every law before its first real vote. Each agent's entry now starts from the values it already treats as law. Raft universes from earlier milestones therefore differ for the same seed.

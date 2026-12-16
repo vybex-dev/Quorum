@@ -55,7 +55,7 @@ function drawArrows(ctx, field, committed, levels) {
 }
 
 export function draw(ctx, scene, frame, view, time) {
-  const { config, field, x, y, edges, zealot, honest } = scene;
+  const { config, field, x, y, edges, zealot, honest, persuadability } = scene;
   const { width, height } = config.world;
   const law = view.law;
   const levels = Object.values(config.laws)[law].levels;
@@ -116,13 +116,14 @@ export function draw(ctx, scene, frame, view, time) {
     ctx.fillStyle = shade(frame.belief[law][i]);
     ctx.strokeStyle = zealot[i] ? '#fff' : '#000';
     ctx.lineWidth = zealot[i] ? 4 : 1.5;
+    const radius = view.size ? 3 + 9 * persuadability[i] : 7;
     ctx.beginPath();
     if (!honest[i]) { // triangle = liar
       ctx.moveTo(x[i], y[i] - 10); ctx.lineTo(x[i] + 9, y[i] + 7); ctx.lineTo(x[i] - 9, y[i] + 7); ctx.closePath();
       ctx.strokeStyle = '#f33';
       ctx.lineWidth = 3;
     } else if (zealot[i]) ctx.rect(x[i] - 8, y[i] - 8, 16, 16); // square = zealot
-    else ctx.arc(x[i], y[i], 7, 0, Math.PI * 2);
+    else ctx.arc(x[i], y[i], radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     if (view.numbers) { ctx.fillStyle = '#fff'; ctx.fillText(frame.belief[law][i], x[i], y[i] - 11); }

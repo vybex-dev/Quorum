@@ -99,9 +99,9 @@ export function createRaft() {
     name: 'raft',
     init(world) {
       timeout = 2 * world.mail.span + 2 * HEARTBEAT;
-      nodes = world.graph.map(() => ({
+      nodes = world.graph.map((_, i) => ({
         term: 0, role: 'follower', votedFor: -1, leader: -1,
-        entry: { term: 0, index: 0, values: [0, 0] },
+        entry: { term: 0, index: 0, values: world.laws.map((_, l) => world.agents.committed[l][i]) }, // what this agent already treats as law
         applied: { term: 0, index: 0 },
         votes: new Set(), acks: new Set(), reports: new Map(), beat: 0, deadline: 0,
       }));

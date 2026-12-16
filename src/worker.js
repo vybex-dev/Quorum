@@ -1,9 +1,11 @@
 import { makeConfig, LAWS } from './sim/config.js';
-import { createWorld, tickWorld, kick, cut, heal } from './sim/world.js';
+import { createWorld, tickWorld, kick, cut, heal, whisper } from './sim/world.js';
+import { startScenario, updateSession, GOAL_SHARE, HOLD_TICKS } from './sim/scenarios.js';
 import { lawStats, stateHash, sample } from './sim/metrics.js';
 import { computeRifts } from './sim/rifts.js';
 import { inspectAgent } from './sim/inspect.js';
 
+let session = null, lastWhisper = null;
 let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null, selected = null, samples = [], consensus = LAWS.map(() => null);
 
 function takeSample() {
@@ -14,6 +16,7 @@ function takeSample() {
 
 function advance() {
   tickWorld(world);
+  if (session) updateSession(session, world);
   // First tick at which every agent has committed the same value.
   world.agents.committed.forEach((values, l) => {
     if (consensus[l] === null && world.tick % 6 === 1 && values.every((v) => v === values[0])) consensus[l] = world.tick;
@@ -24,14 +27,21 @@ function advance() {
 }
 
 function init({ seed, rule, name, splitBrain, liars = 0 }) {
-  world = createWorld(makeConfig({ seed, protocol: { rule, name, splitBrain }, agents: { liarRatio: liars } }));
+  session = null;
+  begin(createWorld(makeConfig({ seed, protocol: { rule, name, splitBrain }, agents: { liarRatio: liars } })));
+}
+
+function begin(created) {
+  world = created;
+  lastWhisper = null;
   checkpoint = null;
   selected = null;
   samples = [];
   consensus = LAWS.map(() => null);
   const { agents, graph, field } = world;
   const edges = graph.flatMap((links, i) => links.filter((l) => l.to > i).map((l) => [i, l.to]));
-  postMessage({ type: 'init', x: agents.x, y: agents.y, zealot: agents.zealot, honest: agents.honest, edges, field, config: world.config });
+  const scenario = session && (({ id, title, cosmology, brief, goal, hint, target, seconds, allow = [] }) => ({ id, title, cosmology, brief, goal, hint, target, seconds, allow, goalShare: GOAL_SHARE }))(session.scenario);
+  postMessage({ type: 'init', x: agents.x, y: agents.y, zealot: agents.zealot, honest: agents.honest, persuadability: agents.persuadability, edges, field, config: world.config, scenario });
   snapshot();
 }
 
@@ -50,6 +60,11 @@ function snapshot() {
     down: world.graph.flatMap((links, i) => links.filter((l) => !l.up && l.to > i).map((l) => [i, l.to])),
     rifts: computeRifts(world.field, agents.committed, world.laws, world.config.rifts.weights),
     inspected: selected === null ? null : inspectAgent(world, selected),
+    whisper: { readyAt: world.whisperReadyAt, last: lastWhisper },
+    session: session && {
+      status: session.status, share: session.share, whispers: session.whispers, collateral: session.collateral, result: session.result,
+      left: Math.max(0, session.scenario.seconds * 60 - world.tick), held: session.heldSince === null ? 0 : Math.min(1, (world.tick - session.heldSince) / HOLD_TICKS),
+    },
   });
 }
 
@@ -78,7 +93,13 @@ onmessage = ({ data }) => {
     while (world.step === step) advance();
     snapshot();
   }
-  else if (data.type === 'cut') { cut(world); snapshot(); }
-  else if (data.type === 'heal') { heal(world); snapshot(); }
+  else if (data.type === 'scenario') { const started = startScenario(data.id); session = started.session; begin(started.world); }
+  else if (data.type === 'whisper') {
+    const result = whisper(world, data.agent, data.law, data.level);
+    lastWhisper = { ...result, tick: world.tick, agent: data.agent, law: data.law, level: data.level, persuadability: world.agents.persuadability[data.agent] };
+    snapshot();
+  }
+  else if (data.type === 'cut' && !session) { cut(world); snapshot(); }
+  else if (data.type === 'heal' && (!session || session.scenario.allow?.includes('heal'))) { heal(world); snapshot(); }
   else if (data.type === 'kick') { kick(world); snapshot(); }
 };

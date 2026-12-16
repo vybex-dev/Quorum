@@ -1,11 +1,12 @@
 import { draw, colour } from './render.js';
 import { createCharts, drawCharts } from './charts.js';
-import { describeLaw, LAWS } from '../sim/config.js';
+import { describeLaw, LAWS, LAW } from '../sim/config.js';
+import { scenarios } from '../sim/scenarios.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('world'), ctx = canvas.getContext('2d');
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
-const view = { law: 0, links: false, numbers: false, rifts: true, sight: false };
+const view = { law: 0, links: false, numbers: false, rifts: true, sight: false, size: false };
 const params = new URLSearchParams(location.search);
 const charts = createCharts($('charts'));
 let chartsAt = 0;
@@ -18,6 +19,16 @@ $('splitBrain').checked = params.get('split') === '1';
 $('liars').value = Math.min(60, Math.max(0, Math.round(Number(params.get('liars')) || 0)));
 $('legend').style.background = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(colour)})`;
 
+const LAW_NAMES = { gravity_strength: 'Gravity strength', friction: 'Friction', gravity_angle: 'Gravity direction', speed_limit: 'Speed limit', persistence: 'Persistence' };
+scenarios.forEach((sc) => $('scenario').append(new Option(sc.title, sc.id)));
+LAWS.forEach((id, l) => $('wLaw').append(new Option(LAW_NAMES[id], l)));
+function fillLevels(l, chosen = 0) {
+  const law = scene ? scene.config.laws[LAWS[l]] : null;
+  $('wLevel').replaceChildren(...Array.from({ length: law ? law.levels : 32 }, (_, level) =>
+    new Option(law ? `${level}: ${describeLaw(law, level)}` : level, level)));
+  $('wLevel').value = chosen;
+}
+
 function restart() {
   const seed = $('seed').value.trim() || 'quorum-0001', rule = $('rule').value;
   const name = $('cosmology').value, splitBrain = $('splitBrain').checked;
@@ -26,11 +37,12 @@ function restart() {
   $('rule').disabled = name !== 'gossip';
   $('splitBrain').disabled = name === 'gossip';
   scene = frame = null;
+  view.size = $('size').checked;
   worker.postMessage({ type: 'init', seed, rule, name, splitBrain, liars: liars / 100 });
 }
 
 worker.onmessage = ({ data }) => {
-  if (data.type === 'init') { scene = data; showLegend(); }
+  if (data.type === 'init') { scene = data; showLegend(); showScenario(data.scenario); fillLevels(Number($('wLaw').value)); if (data.scenario) $('wLevel').value = data.scenario.target.level; }
   else if (scene) { // drop frames left over from the previous universe
     frame = data;
     $('hash').textContent = data.checkpoint ? `${data.checkpoint.hash} at tick ${data.checkpoint.tick}` : '–';
@@ -38,6 +50,8 @@ worker.onmessage = ({ data }) => {
     const s = data.stats[view.law];
     $('riftLength').textContent = data.rifts.length;
     showInspector(data.inspected);
+    showWhisper(data);
+    showSession(data.session);
     $('network').textContent = data.cutX === null ? 'Network whole' : 'Network CUT';
     $('consensus').textContent = LAWS.map((id, l) => `${id}: ${data.consensus[l] === null ? 'not reached' : `tick ${data.consensus[l]}`}`).join(', ');
     $('stats').textContent = `${s.distinct} distinct values, most common is level ${s.top} (${Math.round(s.share * 100)}% of agents)`;
@@ -55,6 +69,13 @@ function showLegend() {
   $('levelMax').textContent = levels - 1;
 }
 $('law').onchange = (e) => { view.law = Number(e.target.value); showLegend(); };
+$('wLaw').onchange = (e) => fillLevels(Number(e.target.value));
+$('wGo').onclick = () => {
+  if (frame && frame.inspected) worker.postMessage({ type: 'whisper', agent: frame.inspected.id, law: Number($('wLaw').value), level: Number($('wLevel').value) });
+};
+$('size').onchange = (e) => { view.size = e.target.checked; };
+$('scenario').onchange = (e) => (e.target.value ? playScenario(e.target.value) : restart());
+$('retry').onclick = () => playScenario(scene.scenario.id);
 $('sight').onchange = (e) => { view.sight = e.target.checked; };
 $('links').onchange = (e) => { view.links = e.target.checked; };
 $('rifts').onchange = (e) => { view.rifts = e.target.checked; };
@@ -93,6 +114,59 @@ function agentUnder(e) {
 canvas.onclick = (e) => { if (scene) worker.postMessage({ type: 'select', agent: agentUnder(e) }); };
 $('close').onclick = () => worker.postMessage({ type: 'select', agent: null });
 
+function playScenario(id) {
+  history.replaceState(null, '', `?${new URLSearchParams({ scenario: id })}`);
+  scene = frame = null;
+  worker.postMessage({ type: 'scenario', id });
+}
+
+function showScenario(sc) {
+  $('scenarioPanel').hidden = !sc;
+  $('retry').hidden = !sc;
+  $('scenario').value = sc ? sc.id : '';
+  $('cut').disabled = !!sc;
+  $('heal').disabled = !!sc && !sc.allow.includes('heal');
+  $('result').hidden = true;
+  if (!sc) return;
+  $('scTitle').textContent = sc.title;
+  $('scCosmology').textContent = `(${sc.cosmology})`;
+  $('scBrief').textContent = sc.brief;
+  $('scGoal').textContent = sc.goal;
+  $('scHint').textContent = sc.hint;
+  view.law = LAW[sc.target.law];
+  view.size = true;
+  $('size').checked = true;
+  $('law').value = view.law;
+  $('wLaw').value = view.law;
+  showLegend();
+}
+
+function showSession(s) {
+  if (!s || !scene.scenario) return;
+  const need = Math.round(scene.scenario.goalShare * 100);
+  $('scProgress').value = s.share;
+  $('scShare').textContent = `${Math.round(s.share * 100)}% of agents have it (need ${need}%${s.held ? `, holding ${(s.held * 3).toFixed(1)} of 3 s` : ''})`;
+  $('scTime').textContent = Math.ceil(s.left / 60);
+  $('scWhispers').textContent = s.whispers;
+  $('scCollateral').textContent = s.collateral;
+  $('result').hidden = s.status === 'playing';
+  if (s.status === 'won') {
+    $('result').textContent = `You won in ${s.result.seconds.toFixed(1)} s with ${s.result.whispers} whispers and ${s.result.collateral} collateral rift cells. Score ${s.result.score}. Press Retry to do better.`;
+  } else if (s.status === 'lost') {
+    $('result').textContent = 'Time is up: the goal was not reached. Press Retry to try again.';
+  }
+}
+
+function showWhisper(f) {
+  const wait = Math.max(0, f.whisper.readyAt - f.tick), last = f.whisper.last;
+  $('wGo').disabled = wait > 0;
+  let note = wait > 0 ? `Cooling down, ${(wait / 60).toFixed(1)} s. ` : 'Ready. ';
+  if (last && last.ok) {
+    note += last.adopted ? `Agent ${last.agent} took it up.` : `Agent ${last.agent} resisted (persuadability ${last.persuadability.toFixed(2)}).`;
+  }
+  $('wState').textContent = note;
+}
+
 function showInspector(a) {
   $('inspector').hidden = !a;
   if (!a) return;
@@ -117,5 +191,6 @@ function render(now) {
   if (scene && frame) { draw(ctx, scene, frame, view, now); if (now - chartsAt > 250) { drawCharts(charts, frame.samples, view.law, scene.config.laws[LAWS[view.law]].levels); chartsAt = now; } }
   requestAnimationFrame(render);
 }
-restart();
+const wanted = params.get('scenario');
+if (scenarios.some((sc) => sc.id === wanted)) playScenario(wanted); else restart();
 requestAnimationFrame(render);

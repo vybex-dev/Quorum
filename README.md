@@ -1,12 +1,12 @@
-# Quorum (milestone M5)
+# Quorum (milestone M6)
 
-A universe where five physical laws are decided by agents voting: gravity strength, friction, gravity direction, speed limit and persistence.
+A universe where five physical laws are decided by agents voting: gravity strength, friction, gravity direction, speed limit and persistence. You are the Prophet: your only power is to whisper a belief to one agent.
 
 ## Run it
 
 1. Install Node.js 20 or newer (the LTS version from nodejs.org).
 2. Open a terminal in this folder. There is no `npm install` step.
-3. `npm test` should report 54 passing tests (about 40 seconds).
+3. `npm test` should report 86 passing tests (about 50 seconds).
 4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
 
 Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
@@ -23,6 +23,8 @@ Opening index.html by double-clicking does not work: browsers block modules and 
 - "Cosmology" picks the protocol. A white diamond marks a Raft leader or a Paxos proposer. "Split-brain" lets each side of a cut form its own majority.
 - "Paranoia (PBFT)" needs more than two thirds of all agents to agree. A white diamond marks the current primary. "Liars %" turns that share of agents into Byzantine liars, drawn as red-outlined triangles (shape, not just colour). Liars send different beliefs to different neighbours, vote for a shared poison value, and set their own corner of the world to whatever they believe. Try 30% (the world copes) against 34% (nothing is ever committed again). A 62/38 cut leaves both halves frozen, because neither reaches two thirds.
 - `node scripts/compare.js 10` measures the three cosmologies side by side.
+- **Whispering.** Click an agent, pick a law and a level in the "Whisper" row of the inspector, press the button. The agent takes it up with probability equal to its persuadability (tick "Dot size = persuadability" to see it; zealots never listen). One whisper every 2 seconds (120 ticks). What happens next is up to the cosmology: in Democracy (gossip) a lone whisper is talked out of it again, in the Senate (Paxos) one persuaded agent can put it to a vote, in Monarchy (Raft) and Paranoia (PBFT) only the plurality of beliefs counts.
+- **Scenarios.** The "Scenario" menu has five puzzles: The Lone Prophet, Swing Vote, Frozen Realm, Plurality Rule, Byzantine Invasion. Each states a goal (95% of agents committed to a target value, held for 3 seconds) and a time limit. Score = 1000 less 2 per second, 75 per whisper and 1 per collateral rift cell (rifts on laws other than the target), 0 if you run out of time. The link `?scenario=swing-vote` opens one directly. Cut and Heal are locked in scenarios, except Heal in Frozen Realm.
 - Space pauses. While paused, "." steps one tick and "v" steps one vote.
 - The seed, rule, cosmology and liar share are in the URL, so a link recreates the starting universe (kicks are not in the URL).
 

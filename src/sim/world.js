@@ -37,6 +37,7 @@ export function createWorld(config) {
     history: Array.from({ length: depth }, () => laws.map(() => new Uint8Array(n))),
     tick: 0, step: 0,
     inputs: [], // log of player inputs: { tick, type }
+    whisperReadyAt: 0, // tick of the next allowed whisper
   };
   agents.honest = pickHonest(config.agents.liarRatio, n, rng);
   world.field.observed = observedCells(world.field, x, y, agents.observer, config.agents.sightRadius);
@@ -103,4 +104,34 @@ export function heal(world) {
   const event = { tick: world.tick, type: 'heal' };
   world.inputs.push(event);
   applyEvent(world, event);
+}
+
+// The Prophet (section 9.2). One agent, one law, one level. The agent takes it up with probability equal to its
+// persuadability (never a zealot); how far it spreads is up to the protocol and the network.
+// Only one whisper can be active at a time: the next one is allowed WHISPER_COOLDOWN ticks later.
+export const WHISPER_COOLDOWN = 120;
+
+export function whisper(world, agent, law, level) {
+  const valid = Number.isInteger(agent) && agent >= 0 && agent < world.graph.length
+    && Number.isInteger(law) && law >= 0 && law < world.laws.length
+    && Number.isInteger(level) && level >= 0 && level < world.laws[law].levels;
+  if (!valid) return { ok: false, reason: 'invalid' };
+  if (world.tick < world.whisperReadyAt) return { ok: false, reason: 'cooldown', wait: world.whisperReadyAt - world.tick };
+  world.inputs.push({ tick: world.tick, type: 'whisper', agent, law, level });
+  world.whisperReadyAt = world.tick + WHISPER_COOLDOWN;
+  const { agents } = world;
+  const adopted = world.rng.float() < agents.persuadability[agent] && !agents.zealot[agent];
+  if (adopted) {
+    agents.belief[law][agent] = level;
+    agents.stable[law][agent] = 0;
+  }
+  return { ok: true, adopted };
+}
+
+// Replays one logged input, so that seed + config + input log reproduces a universe.
+export function replayInput(world, input) {
+  if (input.type === 'kick') kick(world);
+  else if (input.type === 'whisper') whisper(world, input.agent, input.law, input.level);
+  else if (input.type === 'partition') cut(world, input.cut.x);
+  else if (input.type === 'heal') heal(world);
 }
