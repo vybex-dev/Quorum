@@ -1,0 +1,53 @@
+import { makeConfig } from './sim/config.js';
+import { createWorld, tickWorld, kick } from './sim/world.js';
+import { lawStats, stateHash } from './sim/metrics.js';
+
+let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null;
+
+function advance() {
+  tickWorld(world);
+  // Taken at exact multiples of 600 so hashes are comparable between runs.
+  if (world.tick % 600 === 0) checkpoint = { hash: stateHash(world), tick: world.tick };
+}
+
+function init({ seed, rule }) {
+  world = createWorld(makeConfig({ seed, protocol: { rule } }));
+  checkpoint = null;
+  const { agents, graph, field } = world;
+  const edges = graph.flatMap((links, i) => links.filter((l) => l.to > i).map((l) => [i, l.to]));
+  postMessage({ type: 'init', x: agents.x, y: agents.y, zealot: agents.zealot, edges, field, config: world.config });
+  snapshot();
+}
+
+function snapshot() {
+  const { agents, objects, tick } = world;
+  postMessage({
+    type: 'frame', tick,
+    belief: agents.belief.map((a) => a.slice()),
+    committed: agents.committed.map((a) => a.slice()),
+    objects: objects.map(({ x, y, r }) => ({ x, y, r })),
+    stats: agents.committed.map(lawStats),
+    checkpoint,
+  });
+}
+
+// Wall-clock time only decides how many ticks to run; it never enters the simulation.
+function loop(now) {
+  if (world && !paused && last !== null) {
+    owed += Math.min(now - last, 100) * 0.06 * speed;
+    const ticks = Math.floor(owed);
+    owed -= ticks;
+    for (let i = 0; i < ticks; i++) advance();
+    if (ticks) snapshot();
+  }
+  last = now;
+}
+setInterval(() => loop(performance.now()), 1000 / 60);
+
+onmessage = ({ data }) => {
+  if (data.type === 'init') init(data);
+  else if (data.type === 'pause') { paused = data.paused; snapshot(); }
+  else if (data.type === 'speed') speed = data.speed;
+  else if (data.type === 'step') { advance(); snapshot(); }
+  else if (data.type === 'kick') { kick(world); snapshot(); }
+};

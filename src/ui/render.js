@@ -1,0 +1,57 @@
+// Viridis stops: perceptually uniform and colour-blind safe.
+const STOPS = [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+export function colour(t) {
+  const p = t * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(p)), f = p - i;
+  const c = STOPS[i].map((v, n) => Math.round(v + (STOPS[i + 1][n] - v) * f));
+  return `rgb(${c.join(',')})`;
+}
+
+export function draw(ctx, scene, frame, view) {
+  const { config, field, x, y, edges, zealot } = scene;
+  const { width, height } = config.world;
+  const law = view.law;
+  const levels = Object.values(config.laws)[law].levels;
+  const shade = (level) => colour(level / (levels - 1));
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.globalAlpha = 0.6;
+  for (let r = 0; r < field.rows; r++) {
+    for (let c = 0; c < field.cols; c++) {
+      ctx.fillStyle = shade(frame.committed[law][field.owner[r * field.cols + c]]);
+      ctx.fillRect(c * field.cell, r * field.cell, field.cell, field.cell);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  if (view.links) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [a, b] of edges) { ctx.moveTo(x[a], y[a]); ctx.lineTo(x[b], y[b]); }
+    ctx.stroke();
+  }
+
+  ctx.font = '16px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < x.length; i++) {
+    ctx.fillStyle = shade(frame.belief[law][i]);
+    ctx.strokeStyle = zealot[i] ? '#fff' : '#000';
+    ctx.lineWidth = zealot[i] ? 4 : 1.5;
+    ctx.beginPath();
+    if (zealot[i]) ctx.rect(x[i] - 8, y[i] - 8, 16, 16); // square = zealot
+    else ctx.arc(x[i], y[i], 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (view.numbers) { ctx.fillStyle = '#fff'; ctx.fillText(frame.belief[law][i], x[i], y[i] - 11); }
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 2;
+  for (const o of frame.objects) {
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}

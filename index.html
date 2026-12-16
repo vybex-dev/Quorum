@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quorum</title>
+<style>
+  body { margin: 0; padding: 12px 16px; background: #111; color: #eee; font: 14px system-ui, sans-serif; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+  canvas { display: block; width: 100%; max-width: 1600px; aspect-ratio: 16 / 9; background: #000; }
+  #legend { display: inline-block; width: 140px; height: 10px; }
+  input[type=text] { width: 130px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <label>Seed <input type="text" id="seed"></label>
+  <label>Rule <select id="rule"><option value="plurality">Plurality</option><option value="median">Median</option></select></label>
+  <button id="restart">Restart</button>
+  <button id="pause">Pause</button>
+  <button id="step">Step</button>
+  <button id="kick">Kick balls</button>
+  <label>Speed <select id="speed"><option>1</option><option>2</option><option>4</option></select></label>
+  <label>Show <select id="law"><option value="0">Gravity</option><option value="1">Friction</option></select></label>
+  <label><input type="checkbox" id="links"> Links</label>
+  <label><input type="checkbox" id="numbers"> Levels</label>
+</div>
+<canvas id="world" width="1600" height="900"></canvas>
+<div class="bar" style="margin-top:8px">
+  <span>Level 0 <span id="legend"></span> 31</span>
+  <span>Tick <span id="tick">0</span></span>
+  <span><span id="fps">–</span> fps</span>
+  <span id="stats"></span>
+  <span>Hash <span id="hash">–</span></span>
+</div>
+<div id="hover">Point at the world to inspect an agent.</div>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+# Quorum (milestone M0)
+
+A universe where gravity and friction are decided by agents voting.
+
+## Run it
+
+1. Install Node.js 20 or newer (the LTS version from nodejs.org).
+2. Open a terminal in this folder. There is no `npm install` step.
+3. `npm test` should report 8 passing tests.
+4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
+
+Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
+
+## Controls
+
+- Cell colour: law in force there. Dot colour: that agent's belief. White-ringed square: zealot.
+- "Levels" prints each belief as a number. Point at the world to inspect an agent.
+- The seed and rule are in the URL, so a link recreates the starting universe (kicks are not in the URL).
+
+## Experiments
+
+`node scripts/run.js 20 > results.csv` runs 20 seeds per voting rule without graphics.
+
+## Publish free on GitHub Pages
+
+1. Create an empty public repository named `quorum` on github.com.
+2. In this folder:
+
+       git init -b main
+       git add .
+       git commit -m "Quorum M0"
+       git remote add origin https://github.com/YOUR-USERNAME/quorum.git
+       git push -u origin main
+
+3. In the repository: Settings, Pages, "Deploy from a branch", branch `main`, folder `/ (root)`, Save.
+4. After a minute or two the site is at https://YOUR-USERNAME.github.io/quorum/
+
+## Layout
+
+- `src/sim/` simulation, no rendering code
+- `src/worker.js` runs the simulation off the main thread
+- `src/ui/` drawing and controls
+- `test/`, `scripts/`, `docs/decisions.md`
