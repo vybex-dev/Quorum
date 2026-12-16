@@ -20,8 +20,8 @@ export function stateHash(world) {
   };
   const { agents, objects, history } = world;
   [...agents.belief, ...agents.committed, ...agents.stable, ...history.flat()].forEach(feed);
-  feed(Float64Array.from(objects.flatMap((o) => [o.x, o.y, o.vx, o.vy])));
-  feed(Uint32Array.from([world.tick, ...world.rng.state()]));
+  feed(Float64Array.from(objects.flatMap((o) => [o.x, o.y, o.vx, o.vy, o.fog])));
+  feed(Uint32Array.from([world.tick, ...world.rng.state(), ...world.physicsRng.state()]));
   feed(Int32Array.from(world.protocol.state()));
   return h.toString(16).padStart(8, '0');
 }

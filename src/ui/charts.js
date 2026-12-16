@@ -4,10 +4,10 @@ const COLOURS = ['#3987e5', '#d95926'];
 const DASHES = [[], [6, 4]];
 
 const CHARTS = [
-  { title: 'Mean committed level: west (solid) and east (dashed)', series: (law) => [(s) => s.laws[law].west, (s) => s.laws[law].east], max: 31 },
+  { title: 'Mean committed level: west (solid) and east (dashed)', series: (law) => [(s) => s.laws[law].west, (s) => s.laws[law].east], max: (levels) => levels - 1 },
   { title: 'Distinct committed values', series: (law) => [(s) => s.laws[law].distinct] },
   { title: 'Spatial domains', series: (law) => [(s) => s.laws[law].domains] },
-  { title: 'Belief entropy (bits)', series: (law) => [(s) => s.laws[law].entropy], max: 5 },
+  { title: 'Belief entropy (bits)', series: (law) => [(s) => s.laws[law].entropy], max: (levels) => Math.log2(levels) },
   { title: 'Total rift length (units)', series: () => [(s) => s.riftLength] },
   { title: 'Flip rate (share of values per vote)', series: () => [(s) => s.flipRate] },
   { title: 'Number of groups', series: () => [(s) => s.groups] },
@@ -33,13 +33,14 @@ export function createCharts(container) {
   });
 }
 
-export function drawCharts(charts, samples, law) {
+export function drawCharts(charts, samples, law, levels) {
   for (const { spec, caption, canvas, hover } of charts) {
     const ctx = canvas.getContext('2d');
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const series = spec.series(law).map((get) => samples.map(get));
-    const max = spec.max ?? Math.max(1e-6, ...series.flat()) * 1.1;
+    const fixed = typeof spec.max === 'function' ? spec.max(levels) : spec.max;
+    const max = fixed ?? Math.max(1e-6, ...series.flat()) * 1.1;
     const first = samples[0]?.tick ?? 0, last = samples.at(-1)?.tick ?? 1;
     const px = (tick) => LEFT + ((tick - first) / Math.max(1, last - first)) * (W - LEFT - RIGHT);
     const py = (v) => TOP + (1 - v / max) * (H - TOP - BOTTOM);

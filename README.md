@@ -1,12 +1,12 @@
-# Quorum (milestone M4)
+# Quorum (milestone M5)
 
-A universe where gravity and friction are decided by agents voting.
+A universe where five physical laws are decided by agents voting: gravity strength, friction, gravity direction, speed limit and persistence.
 
 ## Run it
 
 1. Install Node.js 20 or newer (the LTS version from nodejs.org).
 2. Open a terminal in this folder. There is no `npm install` step.
-3. `npm test` should report 38 passing tests (about 20 seconds).
+3. `npm test` should report 54 passing tests (about 40 seconds).
 4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
 
 Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
@@ -14,7 +14,9 @@ Opening index.html by double-clicking does not work: browsers block modules and 
 ## Controls
 
 - Cell colour: law in force there. Dot colour: that agent's belief. White-ringed square: zealot.
-- Glowing lines are rifts: thicker and brighter means a bigger difference, over both laws.
+- Glowing lines are rifts: thicker and brighter means a bigger difference, summed over all five laws.
+- "Show" picks the law drawn on the map and in the charts. Gravity direction is drawn as arrows (level 0 pulls down, then clockwise, 16 steps). Speed limit is 50 to 2000 units/s, so a low-limit region slows every ball that enters it.
+- Persistence: where it is off and no observer is within 120 units, a ball dissolves into a growing white fog. It snaps back to one spot, drawn from that fog, as soon as it is watched or the law turns on. "Sight" darkens the cells nobody watches (about 1 agent in 10 is an observer).
 - "Levels" prints each belief as a number. Click the world to inspect an agent.
 - The network is cut down the middle at tick 3000 and healed at tick 9000 (50 s and 150 s at speed 1). "Cut network" and "Heal" do it on demand. Clicks are not saved in the URL.
 - The metrics panel follows the law chosen under "Show". Point at a chart to read old values.

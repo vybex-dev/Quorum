@@ -1,7 +1,7 @@
 import { LAWS } from './config.js';
 import { createRng } from './rng.js';
 import { buildGraph, cutLinks, healLinks, findGroups } from './graph.js';
-import { buildField } from './field.js';
+import { buildField, observedCells } from './field.js';
 import { createObjects, stepPhysics } from './physics.js';
 import { protocols } from './protocols/index.js';
 import { createMailbox } from './network.js';
@@ -27,6 +27,7 @@ export function createWorld(config) {
   const graph = buildGraph(x, y, config.network, rng);
   const world = {
     config, rng, agents, laws, graph,
+    physicsRng: createRng(`${config.seed}:physics`), // collapse and kicks, apart from the votes so objects can never sway the laws
     chosen: new Map(), violations: 0, // safety bookkeeping for quorum protocols
     groups: findGroups(graph),
     cutX: null, // where the last cut was made, or null when healed
@@ -38,6 +39,7 @@ export function createWorld(config) {
     inputs: [], // log of player inputs: { tick, type }
   };
   agents.honest = pickHonest(config.agents.liarRatio, n, rng);
+  world.field.observed = observedCells(world.field, x, y, agents.observer, config.agents.sightRadius);
   world.mail = createMailbox(world);
   world.protocol = protocols[config.protocol.name]();
   world.protocol.init(world);
@@ -86,8 +88,8 @@ export function tickWorld(world) {
 export function kick(world) {
   world.inputs.push({ tick: world.tick, type: 'kick' });
   for (const o of world.objects) {
-    o.vx += world.rng.range(-500, 500);
-    o.vy -= world.rng.range(200, 700);
+    o.vx += world.physicsRng.range(-500, 500);
+    o.vy -= world.physicsRng.range(200, 700);
   }
 }
 

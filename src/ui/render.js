@@ -30,6 +30,30 @@ function drawRifts(ctx, field, rifts, time) {
   });
 }
 
+// Gravity direction, shown as arrows so it never relies on colour. Level 0 points down, then clockwise.
+function drawArrows(ctx, field, committed, levels) {
+  const { cell, cols, rows, owner } = field;
+  ctx.lineCap = 'round';
+  for (let r = 1; r < rows; r += 3) {
+    for (let c = 1; c < cols; c += 3) {
+      const theta = (committed[owner[r * cols + c]] / levels) * Math.PI * 2;
+      const dx = Math.sin(theta), dy = Math.cos(theta);
+      const x = (c + 0.5) * cell, y = (r + 0.5) * cell, tx = x + dx * 26, ty = y + dy * 26;
+      const head = (ax, ay) => { ctx.moveTo(tx, ty); ctx.lineTo(tx + ax, ty + ay); };
+      const a = Math.cos(0.5) * 10, b = Math.sin(0.5) * 10;
+      for (const [width, style] of [[6, '#000'], [3, '#fff']]) {
+        ctx.strokeStyle = style;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(x - dx * 26, y - dy * 26); ctx.lineTo(tx, ty);
+        head(-(dx * a - dy * b), -(dy * a + dx * b));
+        head(-(dx * a + dy * b), -(dy * a - dx * b));
+        ctx.stroke();
+      }
+    }
+  }
+}
+
 export function draw(ctx, scene, frame, view, time) {
   const { config, field, x, y, edges, zealot, honest } = scene;
   const { width, height } = config.world;
@@ -46,6 +70,16 @@ export function draw(ctx, scene, frame, view, time) {
     }
   }
   ctx.globalAlpha = 1;
+
+  if (view.sight) { // cells no observer can see: objects may dissolve here when persistence is off
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    for (let r = 0; r < field.rows; r++) {
+      for (let c = 0; c < field.cols; c++) {
+        if (!field.observed[r * field.cols + c]) ctx.fillRect(c * field.cell, r * field.cell, field.cell, field.cell);
+      }
+    }
+  }
+  if (view.law === 2) drawArrows(ctx, field, frame.committed[2], levels);
 
   if (view.rifts) drawRifts(ctx, field, frame.rifts, time);
 
@@ -119,13 +153,24 @@ export function draw(ctx, scene, frame, view, time) {
     ctx.stroke();
   }
 
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 2;
   for (const o of frame.objects) {
+    if (o.sigma > 0) { // superposed: a fog of possible positions, with the mean drawn faintly and dashed
+      const fog = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.sigma + o.r);
+      fog.addColorStop(0, 'rgba(255,255,255,0.45)');
+      fog.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = fog;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.sigma + o.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.setLineDash([4, 4]);
+    } else ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.beginPath();
     ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.setLineDash([]);
   }
 }

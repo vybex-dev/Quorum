@@ -1,10 +1,10 @@
-import { makeConfig } from './sim/config.js';
+import { makeConfig, LAWS } from './sim/config.js';
 import { createWorld, tickWorld, kick, cut, heal } from './sim/world.js';
 import { lawStats, stateHash, sample } from './sim/metrics.js';
 import { computeRifts } from './sim/rifts.js';
 import { inspectAgent } from './sim/inspect.js';
 
-let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null, selected = null, samples = [], consensus = [null, null];
+let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null, selected = null, samples = [], consensus = LAWS.map(() => null);
 
 function takeSample() {
   const rifts = computeRifts(world.field, world.agents.committed, world.laws, world.config.rifts.weights);
@@ -28,7 +28,7 @@ function init({ seed, rule, name, splitBrain, liars = 0 }) {
   checkpoint = null;
   selected = null;
   samples = [];
-  consensus = [null, null];
+  consensus = LAWS.map(() => null);
   const { agents, graph, field } = world;
   const edges = graph.flatMap((links, i) => links.filter((l) => l.to > i).map((l) => [i, l.to]));
   postMessage({ type: 'init', x: agents.x, y: agents.y, zealot: agents.zealot, honest: agents.honest, edges, field, config: world.config });
@@ -41,7 +41,7 @@ function snapshot() {
     type: 'frame', tick,
     belief: agents.belief.map((a) => a.slice()),
     committed: agents.committed.map((a) => a.slice()),
-    objects: objects.map(({ x, y, r }) => ({ x, y, r })),
+    objects: objects.map(({ x, y, r, fog }) => ({ x, y, r, sigma: Math.sqrt(fog) })),
     stats: agents.committed.map(lawStats),
     checkpoint,
     samples, consensus,

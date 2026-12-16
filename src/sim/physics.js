@@ -1,9 +1,13 @@
-import { agentAt } from './field.js';
-import { levelToValue } from './config.js';
+import { agentAt, cellAt } from './field.js';
+import { levelToValue, LAW } from './config.js';
 
 export const DT = 1 / 60;
 const BASE_GRAVITY = 600;
-const MAX_SPEED = 2000;
+
+// Superposition (section 8.3). `fog` is the variance of an unobserved object's position, 0 when it is a normal object.
+const FOG_START = 100; // units², a standard deviation of 10
+const FOG_RATE = 1500; // units² per second
+const FOG_MAX = 90000; // standard deviation 300
 
 export function createObjects(count, { width, height }, rng) {
   return Array.from({ length: count }, () => {
@@ -11,7 +15,7 @@ export function createObjects(count, { width, height }, rng) {
     return {
       x: rng.range(r, width - r), y: rng.range(r, height / 2),
       vx: rng.range(-300, 300), vy: rng.range(-100, 100),
-      r, m: r * r,
+      r, m: r * r, fog: 0,
     };
   });
 }
@@ -19,20 +23,26 @@ export function createObjects(count, { width, height }, rng) {
 export function stepPhysics(world) {
   const { objects, field, laws, agents } = world;
   const { width, height } = world.config.world;
+  const value = (law, a) => levelToValue(laws[law], agents.committed[law][a]);
   for (const o of objects) {
     const a = agentAt(field, o.x, o.y);
-    const g = levelToValue(laws[0], agents.committed[0][a]) * BASE_GRAVITY;
-    const damp = 1 - levelToValue(laws[1], agents.committed[1][a]) * DT;
-    o.vy += g * DT;
+    const g = value(LAW.gravity_strength, a) * BASE_GRAVITY;
+    const theta = (value(LAW.gravity_angle, a) * Math.PI) / 180; // 0 = down, then clockwise on screen
+    const damp = 1 - value(LAW.friction, a) * DT;
+    o.vx += Math.sin(theta) * g * DT;
+    o.vy += Math.cos(theta) * g * DT;
     o.vx *= damp;
     o.vy *= damp;
+    const limit = value(LAW.speed_limit, a);
     const speed = Math.sqrt(o.vx * o.vx + o.vy * o.vy);
-    if (speed > MAX_SPEED) { o.vx *= MAX_SPEED / speed; o.vy *= MAX_SPEED / speed; }
+    if (speed > limit) { o.vx *= limit / speed; o.vy *= limit / speed; }
     o.x += o.vx * DT;
     o.y += o.vy * DT;
   }
+  // A superposed object is a blur of possible positions: it neither hits nor is hit.
   for (let i = 0; i < objects.length; i++) {
-    for (let j = i + 1; j < objects.length; j++) collide(objects[i], objects[j]);
+    if (objects[i].fog > 0) continue;
+    for (let j = i + 1; j < objects.length; j++) if (objects[j].fog === 0) collide(objects[i], objects[j]);
   }
   for (const o of objects) {
     if (o.x < o.r) { o.x = o.r; o.vx = Math.abs(o.vx); }
@@ -40,6 +50,36 @@ export function stepPhysics(world) {
     if (o.y < o.r) { o.y = o.r; o.vy = Math.abs(o.vy); }
     if (o.y > height - o.r) { o.y = height - o.r; o.vy = -Math.abs(o.vy); }
   }
+  for (const o of objects) observe(world, o);
+}
+
+// Persistence law. Where it is off and nobody is watching, an object dissolves into a growing fog.
+// Being watched, or the law flipping back on, collapses it to one position sampled from that fog.
+function observe(world, o) {
+  const { field, agents, laws } = world;
+  const cell = cellAt(field, o.x, o.y);
+  const persists = agents.committed[LAW.persistence][field.owner[cell]] === laws[LAW.persistence].levels - 1;
+  const watched = field.observed[cell] === 1;
+  if (o.fog === 0) {
+    if (!persists && !watched) o.fog = FOG_START;
+  } else if (persists || watched) {
+    collapse(world, o);
+  } else {
+    o.fog = Math.min(FOG_MAX, o.fog + FOG_RATE * DT);
+  }
+}
+
+function gauss(rng) {
+  return Math.sqrt(-2 * Math.log(1 - rng.float())) * Math.cos(2 * Math.PI * rng.float());
+}
+
+export function collapse(world, o) {
+  const { width, height } = world.config.world;
+  const sd = Math.sqrt(o.fog);
+  const dx = gauss(world.physicsRng) * sd, dy = gauss(world.physicsRng) * sd;
+  o.x = Math.min(width - o.r, Math.max(o.r, o.x + dx));
+  o.y = Math.min(height - o.r, Math.max(o.r, o.y + dy));
+  o.fog = 0;
 }
 
 function collide(a, b) {

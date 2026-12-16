@@ -1,5 +1,11 @@
 // Rifts: boundaries between adjacent field cells whose committed values differ.
 // Derived from state, never stored in it, so it cannot affect determinism.
+// Normalised distance between two levels of one law. Directions wrap around, so level 15 is next to level 0.
+function gap(law, a, b) {
+  const d = Math.abs(a - b);
+  return law.circular ? Math.min(d, law.levels - d) / (law.levels / 2) : d / (law.levels - 1);
+}
+
 export function computeRifts(field, committed, laws, weights) {
   const { cols, rows, owner } = field;
   const stress = new Float32Array(cols * rows);
@@ -7,7 +13,7 @@ export function computeRifts(field, committed, laws, weights) {
   const difference = (a, b) => {
     let sum = 0;
     for (let l = 0; l < laws.length; l++) {
-      sum += weights[l] * Math.abs(committed[l][a] - committed[l][b]) / (laws[l].levels - 1);
+      sum += weights[l] * gap(laws[l], committed[l][a], committed[l][b]);
     }
     return sum;
   };
@@ -15,7 +21,7 @@ export function computeRifts(field, committed, laws, weights) {
   const visit = (i, j) => {
     const a = owner[i], b = owner[j];
     for (let l = 0; l < laws.length; l++) {
-      const d = Math.abs(committed[l][a] - committed[l][b]) / (laws[l].levels - 1);
+      const d = gap(laws[l], committed[l][a], committed[l][b]);
       if (d > worst[l][i]) worst[l][i] = d;
       if (d > worst[l][j]) worst[l][j] = d;
     }

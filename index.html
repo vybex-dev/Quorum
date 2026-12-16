@@ -35,14 +35,15 @@
   <button id="heal">Heal</button>
   <button id="kick">Kick balls</button>
   <label>Speed <select id="speed"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
-  <label>Show <select id="law"><option value="0">Gravity</option><option value="1">Friction</option></select></label>
+  <label>Show <select id="law"><option value="0">Gravity strength</option><option value="1">Friction</option><option value="2">Gravity direction</option><option value="3">Speed limit</option><option value="4">Persistence</option></select></label>
   <label><input type="checkbox" id="rifts" checked> Rifts</label>
+  <label><input type="checkbox" id="sight"> Sight</label>
   <label><input type="checkbox" id="links"> Links</label>
   <label><input type="checkbox" id="numbers"> Levels</label>
 </div>
 <canvas id="world" width="1600" height="900"></canvas>
 <div class="bar" style="margin-top:8px">
-  <span>Level 0 <span id="legend"></span> 31</span>
+  <span>Level 0 <span id="legend"></span> <span id="levelMax">31</span></span>
   <span>Tick <span id="tick">0</span></span>
   <span><span id="fps">–</span> fps</span>
   <span id="network"></span>
@@ -50,12 +51,12 @@
   <span>Rift length <span id="riftLength">0</span></span>
   <span>Hash <span id="hash">–</span></span>
 </div>
-<div>Click the world to inspect an agent. Space pauses; while paused, "." steps a tick and "v" steps a vote.</div>
+<div>Click the world to inspect an agent. Fog is an unobserved object in a world without persistence; "Sight" darkens the cells nobody is watching. Space pauses; while paused, "." steps a tick and "v" steps a vote.</div>
 <section id="inspector" hidden>
   <strong id="title"></strong> <button id="close">Close</button>
   <div id="traits"></div>
   <table><thead><tr><th>Law</th><th>Belief</th><th>Committed</th><th>Stable steps</th></tr></thead><tbody id="beliefs"></tbody></table>
-  <table id="heardTable"><thead><tr><th>Neighbour (3 sampled per vote)</th><th>Delay (votes)</th><th>Gravity</th><th>Friction</th></tr></thead><tbody id="heard"></tbody></table>
+  <table id="heardTable"><thead id="heardHead"></thead><tbody id="heard"></tbody></table>
   <table id="messageTable"><thead><tr><th>Recent message from</th><th>Kind</th><th>Vote step</th></tr></thead><tbody id="messages"></tbody></table>
 </section>
 <h3>Metrics</h3>

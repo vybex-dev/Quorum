@@ -1,11 +1,11 @@
 import { draw, colour } from './render.js';
 import { createCharts, drawCharts } from './charts.js';
-import { levelToValue, LAWS } from '../sim/config.js';
+import { describeLaw, LAWS } from '../sim/config.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('world'), ctx = canvas.getContext('2d');
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
-const view = { law: 0, links: false, numbers: false, rifts: true };
+const view = { law: 0, links: false, numbers: false, rifts: true, sight: false };
 const params = new URLSearchParams(location.search);
 const charts = createCharts($('charts'));
 let chartsAt = 0;
@@ -30,7 +30,7 @@ function restart() {
 }
 
 worker.onmessage = ({ data }) => {
-  if (data.type === 'init') scene = data;
+  if (data.type === 'init') { scene = data; showLegend(); }
   else if (scene) { // drop frames left over from the previous universe
     frame = data;
     $('hash').textContent = data.checkpoint ? `${data.checkpoint.hash} at tick ${data.checkpoint.tick}` : '–';
@@ -50,7 +50,12 @@ $('cosmology').onchange = restart;
 $('splitBrain').onchange = restart;
 $('liars').onchange = restart;
 $('seed').onkeydown = (e) => { if (e.key === 'Enter') restart(); };
-$('law').onchange = (e) => { view.law = Number(e.target.value); };
+function showLegend() {
+  const levels = scene ? scene.config.laws[LAWS[view.law]].levels : 32;
+  $('levelMax').textContent = levels - 1;
+}
+$('law').onchange = (e) => { view.law = Number(e.target.value); showLegend(); };
+$('sight').onchange = (e) => { view.sight = e.target.checked; };
 $('links').onchange = (e) => { view.links = e.target.checked; };
 $('rifts').onchange = (e) => { view.rifts = e.target.checked; };
 $('numbers').onchange = (e) => { view.numbers = e.target.checked; };
@@ -91,7 +96,7 @@ $('close').onclick = () => worker.postMessage({ type: 'select', agent: null });
 function showInspector(a) {
   $('inspector').hidden = !a;
   if (!a) return;
-  const value = (l, level) => `${level} (${levelToValue(scene.config.laws[LAWS[l]], level).toFixed(2)})`;
+  const value = (l, level) => `${level} (${describeLaw(scene.config.laws[LAWS[l]], level)})`;
   const role = [a.liar && 'LIAR', a.zealot && 'zealot', a.observer && 'observer'].filter(Boolean).join(', ') || 'ordinary';
   $('title').textContent = `Agent ${a.id}`;
   $('traits').textContent = `${role}. Persuadability ${a.persuadability.toFixed(2)}. Group of ${a.groupSize} agents. ${a.status}`;
@@ -101,14 +106,15 @@ function showInspector(a) {
   $('messages').innerHTML = a.messages.map((m) => `<tr><th>Agent ${m.from}</th><td>${m.kind}</td><td>${m.step}</td></tr>`).join('');
   $('beliefs').innerHTML = LAWS.map((id, l) =>
     `<tr><th>${id}</th><td>${value(l, a.belief[l])}</td><td>${value(l, a.committed[l])}</td><td>${gossip ? `${Math.min(a.stable[l], a.commitAfter)}/${a.commitAfter}` : '–'}</td></tr>`).join('');
+  $('heardHead').innerHTML = `<tr><th>Neighbour (3 sampled per vote)</th><th>Delay (votes)</th>${LAWS.map((id) => `<th>${id}</th>`).join('')}</tr>`;
   $('heard').innerHTML = a.heard.map((m) =>
-    `<tr><th>Agent ${m.from}</th><td>${m.delay}</td><td>${m.up ? m.values[0] : 'link cut'}</td><td>${m.up ? m.values[1] : 'link cut'}</td></tr>`).join('');
+    `<tr><th>Agent ${m.from}</th><td>${m.delay}</td>${LAWS.map((_, l) => `<td>${m.up ? m.values[l] : 'link cut'}</td>`).join('')}</tr>`).join('');
 }
 
 function render(now) {
   frames++;
   if (now - since >= 1000) { fps = Math.round((frames * 1000) / (now - since)); $('fps').textContent = fps; frames = 0; since = now; }
-  if (scene && frame) { draw(ctx, scene, frame, view, now); if (now - chartsAt > 250) { drawCharts(charts, frame.samples, view.law); chartsAt = now; } }
+  if (scene && frame) { draw(ctx, scene, frame, view, now); if (now - chartsAt > 250) { drawCharts(charts, frame.samples, view.law, scene.config.laws[LAWS[view.law]].levels); chartsAt = now; } }
   requestAnimationFrame(render);
 }
 restart();

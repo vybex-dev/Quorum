@@ -50,3 +50,15 @@
 - Signatures are idealised: a registry of commit certificates and view-change certificates, written only by honest replicas, lets checkpoint messages move state to replicas that fell behind (for example after a heal). Liars cannot forge entries.
 - Result: the breakdown is a cliff, not a slope. With 200 agents every seed commits at 66 liars (33.0%) and none at 67 (33.5%), because the honest agents can no longer make 134. No safety violations in any run. Both halves of a cut freeze if neither has 134 agents, a harsher CAP trade than Raft or Paxos (a 62/38 cut freezes everyone).
 - Physics is not frozen during a view change; only commits stop. The design table says physics freezes during a view change, which here follows from commits stopping while the old committed values stay in force.
+
+# Decisions (M5)
+
+- Laws are indexed by `LAW` in config.js. Beliefs for all five laws are drawn at start, so universes differ from M0 to M4 for the same seed. Rift weights are 1 per law.
+- gravity_angle: 16 levels of 22.5 degrees, level 0 pulls straight down and levels go clockwise on screen. It is circular: rifts treat level 15 as next to level 0. Gossip median still works on raw level numbers, which is meaningless across the wrap-around; plurality is the default.
+- speed_limit: 32 levels from 50 to 2000 units/s, applied after gravity and friction. A ball is clamped as soon as it enters a slower cell.
+- persistence: two levels, level 1 means "keeps existing".
+- Observation: a field cell is observed if its centre is within 120 units of an observer, computed once because agents do not move. An object is observed if its cell is. The player's viewport is not an observer yet: it would be an input and a rendering concern, and the design lists the observation model as open question 1.
+- Superposition: `fog` is the position variance, 0 for a normal object. It starts at 100 units squared, grows 1500 per second and is capped at 90000 (standard deviation 300). The mean keeps moving under the laws. A superposed object does not collide with anything. Collapse draws a Gaussian offset and clamps it into the world; overlaps are then resolved by the normal collision step.
+- Which cell's persistence applies: the one containing the mean position.
+- Physics has its own seeded stream (`physicsRng`, seed + ":physics") for collapse and kicks. Sharing the vote stream let objects in one half change votes in the other half and broke the cut-isolation test. Both streams are in the state hash, and fog is too.
+- Sight overlay and direction arrows are drawing aids only and are not part of the state.
