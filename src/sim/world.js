@@ -37,10 +37,26 @@ export function createWorld(config) {
     tick: 0, step: 0,
     inputs: [], // log of player inputs: { tick, type }
   };
+  agents.honest = pickHonest(config.agents.liarRatio, n, rng);
   world.mail = createMailbox(world);
   world.protocol = protocols[config.protocol.name]();
   world.protocol.init(world);
   return world;
+}
+
+// Exactly round(ratio * n) liars, chosen by a seeded shuffle. Draws nothing from the rng when there are none,
+// so universes without liars are identical to those of earlier milestones.
+function pickHonest(ratio, n, rng) {
+  const honest = new Uint8Array(n).fill(1);
+  const liars = Math.round(ratio * n);
+  if (liars === 0) return honest;
+  const order = [...Array(n).keys()];
+  for (let i = n - 1; i > 0; i--) {
+    const j = rng.int(i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  for (let k = 0; k < liars; k++) honest[order[k]] = 0;
+  return honest;
 }
 
 function applyEvent(world, event) {

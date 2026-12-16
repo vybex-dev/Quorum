@@ -13,18 +13,20 @@ let scene, frame, paused = false, fps = 0, frames = 0, since = performance.now()
 
 $('seed').value = params.get('seed') || 'quorum-0001';
 $('rule').value = params.get('rule') === 'median' ? 'median' : 'plurality';
-$('cosmology').value = ['raft', 'paxos'].includes(params.get('cosmology')) ? params.get('cosmology') : 'gossip';
+$('cosmology').value = ['raft', 'paxos', 'pbft'].includes(params.get('cosmology')) ? params.get('cosmology') : 'gossip';
 $('splitBrain').checked = params.get('split') === '1';
+$('liars').value = Math.min(60, Math.max(0, Math.round(Number(params.get('liars')) || 0)));
 $('legend').style.background = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(colour)})`;
 
 function restart() {
   const seed = $('seed').value.trim() || 'quorum-0001', rule = $('rule').value;
   const name = $('cosmology').value, splitBrain = $('splitBrain').checked;
-  history.replaceState(null, '', `?${new URLSearchParams({ seed, rule, cosmology: name, split: splitBrain ? 1 : 0 })}`);
+  const liars = Math.min(60, Math.max(0, Math.round(Number($('liars').value) || 0)));
+  history.replaceState(null, '', `?${new URLSearchParams({ seed, rule, cosmology: name, split: splitBrain ? 1 : 0, liars })}`);
   $('rule').disabled = name !== 'gossip';
   $('splitBrain').disabled = name === 'gossip';
   scene = frame = null;
-  worker.postMessage({ type: 'init', seed, rule, name, splitBrain });
+  worker.postMessage({ type: 'init', seed, rule, name, splitBrain, liars: liars / 100 });
 }
 
 worker.onmessage = ({ data }) => {
@@ -46,6 +48,7 @@ $('restart').onclick = restart;
 $('rule').onchange = restart;
 $('cosmology').onchange = restart;
 $('splitBrain').onchange = restart;
+$('liars').onchange = restart;
 $('seed').onkeydown = (e) => { if (e.key === 'Enter') restart(); };
 $('law').onchange = (e) => { view.law = Number(e.target.value); };
 $('links').onchange = (e) => { view.links = e.target.checked; };
@@ -89,7 +92,7 @@ function showInspector(a) {
   $('inspector').hidden = !a;
   if (!a) return;
   const value = (l, level) => `${level} (${levelToValue(scene.config.laws[LAWS[l]], level).toFixed(2)})`;
-  const role = [a.zealot && 'zealot', a.observer && 'observer'].filter(Boolean).join(', ') || 'ordinary';
+  const role = [a.liar && 'LIAR', a.zealot && 'zealot', a.observer && 'observer'].filter(Boolean).join(', ') || 'ordinary';
   $('title').textContent = `Agent ${a.id}`;
   $('traits').textContent = `${role}. Persuadability ${a.persuadability.toFixed(2)}. Group of ${a.groupSize} agents. ${a.status}`;
   const gossip = scene.config.protocol.name === 'gossip';

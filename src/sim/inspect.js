@@ -11,6 +11,7 @@ export function inspectAgent(world, i) {
     commitAfter: config.protocol.commitAfter,
     persuadability: agents.persuadability[i],
     zealot: !!agents.zealot[i],
+    liar: !agents.honest[i],
     observer: !!agents.observer[i],
     status: world.protocol.info(i),
     messages: world.mail.recent[i].slice().reverse(),

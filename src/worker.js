@@ -23,15 +23,15 @@ function advance() {
   if (world.tick % 600 === 0) checkpoint = { hash: stateHash(world), tick: world.tick };
 }
 
-function init({ seed, rule, name, splitBrain }) {
-  world = createWorld(makeConfig({ seed, protocol: { rule, name, splitBrain } }));
+function init({ seed, rule, name, splitBrain, liars = 0 }) {
+  world = createWorld(makeConfig({ seed, protocol: { rule, name, splitBrain }, agents: { liarRatio: liars } }));
   checkpoint = null;
   selected = null;
   samples = [];
   consensus = [null, null];
   const { agents, graph, field } = world;
   const edges = graph.flatMap((links, i) => links.filter((l) => l.to > i).map((l) => [i, l.to]));
-  postMessage({ type: 'init', x: agents.x, y: agents.y, zealot: agents.zealot, edges, field, config: world.config });
+  postMessage({ type: 'init', x: agents.x, y: agents.y, zealot: agents.zealot, honest: agents.honest, edges, field, config: world.config });
   snapshot();
 }
 

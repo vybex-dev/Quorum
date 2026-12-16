@@ -1,4 +1,4 @@
-# Quorum (milestone M3)
+# Quorum (milestone M4)
 
 A universe where gravity and friction are decided by agents voting.
 
@@ -6,7 +6,7 @@ A universe where gravity and friction are decided by agents voting.
 
 1. Install Node.js 20 or newer (the LTS version from nodejs.org).
 2. Open a terminal in this folder. There is no `npm install` step.
-3. `npm test` should report 17 passing tests.
+3. `npm test` should report 38 passing tests (about 20 seconds).
 4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
 
 Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
@@ -19,13 +19,16 @@ Opening index.html by double-clicking does not work: browsers block modules and 
 - The network is cut down the middle at tick 3000 and healed at tick 9000 (50 s and 150 s at speed 1). "Cut network" and "Heal" do it on demand. Clicks are not saved in the URL.
 - The metrics panel follows the law chosen under "Show". Point at a chart to read old values.
 - "Cosmology" picks the protocol. A white diamond marks a Raft leader or a Paxos proposer. "Split-brain" lets each side of a cut form its own majority.
+- "Paranoia (PBFT)" needs more than two thirds of all agents to agree. A white diamond marks the current primary. "Liars %" turns that share of agents into Byzantine liars, drawn as red-outlined triangles (shape, not just colour). Liars send different beliefs to different neighbours, vote for a shared poison value, and set their own corner of the world to whatever they believe. Try 30% (the world copes) against 34% (nothing is ever committed again). A 62/38 cut leaves both halves frozen, because neither reaches two thirds.
 - `node scripts/compare.js 10` measures the three cosmologies side by side.
 - Space pauses. While paused, "." steps one tick and "v" steps one vote.
-- The seed and rule are in the URL, so a link recreates the starting universe (kicks are not in the URL).
+- The seed, rule, cosmology and liar share are in the URL, so a link recreates the starting universe (kicks are not in the URL).
 
 ## Experiments
 
 `node scripts/run.js 20 > results.csv` runs 20 seeds per voting rule without graphics.
+
+`node scripts/liars.js 5 > liars.csv` is experiment E3: it grows the liar count under PBFT and records whether the world still commits. With 200 agents it keeps working with 66 liars (33%) and stops completely at 67.
 
 ## Publish free on GitHub Pages
 

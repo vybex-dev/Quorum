@@ -38,3 +38,15 @@
 - Paxos proposal rate is 0.03 per vote across the whole population, so that rounds usually finish.
 - Zealots keep their belief but vote and acknowledge like everyone else.
 - Raft election timeouts are spread over a wide window (T to 9T): with 200 agents a narrow one caused repeated split votes and a slow first law.
+
+# Decisions (M4)
+
+- Liars are an exact share of the agents (round(ratio x 200)), picked by a seeded shuffle that draws nothing when the share is 0, so earlier universes are unchanged. Only the PBFT module uses them; the other cosmologies ignore the honest flag.
+- PBFT quorum is more than two thirds of the full membership (134 of 200), or of the group in split-brain mode. Like Raft, one entry holds a value for every law, and only the latest entry is kept.
+- Primary of view v is agent v mod 200. Honest primaries propose the plurality of fresh belief reports (their own counted double) once reports from a quorum have arrived.
+- Liar behaviour: as primary they send two different random proposals to even and odd neighbours; as replicas they vote only for one shared poison value, never for the real one; they stay silent in view changes and checkpoints; their committed value is simply their own belief.
+- Primary failure is detected by heartbeat (silence) or by an accepted pre-prepare that does not execute in time. Timeouts double on each attempt, up to 16 times. A replica joins a view change when f + 1 others ask for it and enters the view at a quorum.
+- A new primary re-proposes the prepared entry with the highest view among the view-change records, and a replica that prepared a value for a slot refuses a different one in a later view.
+- Signatures are idealised: a registry of commit certificates and view-change certificates, written only by honest replicas, lets checkpoint messages move state to replicas that fell behind (for example after a heal). Liars cannot forge entries.
+- Result: the breakdown is a cliff, not a slope. With 200 agents every seed commits at 66 liars (33.0%) and none at 67 (33.5%), because the honest agents can no longer make 134. No safety violations in any run. Both halves of a cut freeze if neither has 134 agents, a harsher CAP trade than Raft or Paxos (a 62/38 cut freezes everyone).
+- Physics is not frozen during a view change; only commits stop. The design table says physics freezes during a view change, which here follows from commits stopping while the old committed values stay in force.
