@@ -1,6 +1,6 @@
 import { LAWS } from './config.js';
 import { createRng } from './rng.js';
-import { buildGraph } from './graph.js';
+import { buildGraph, cutLinks, healLinks, findGroups } from './graph.js';
 import { buildField } from './field.js';
 import { createObjects, stepPhysics } from './physics.js';
 import { gossipStep } from './protocols/gossip.js';
@@ -23,9 +23,12 @@ export function createWorld(config) {
     observer: Uint8Array.from({ length: n }, () => (rng.float() < config.agents.observerRatio ? 1 : 0)),
   };
   const depth = config.network.latency[1] + 1;
+  const graph = buildGraph(x, y, config.network, rng);
   return {
-    config, rng, agents, laws,
-    graph: buildGraph(x, y, config.network, rng),
+    config, rng, agents, laws, graph,
+    groups: findGroups(graph),
+    cutX: null, // where the last cut was made, or null when healed
+    flips: 0, // committed-value changes since the start
     field: buildField(config.world, x, y),
     objects: createObjects(config.objects.count, config.world, rng),
     history: Array.from({ length: depth }, () => laws.map(() => new Uint8Array(n))),
@@ -34,7 +37,19 @@ export function createWorld(config) {
   };
 }
 
+function applyEvent(world, event) {
+  if (event.type === 'partition') {
+    cutLinks(world.graph, world.agents.x, event.cut.x);
+    world.cutX = event.cut.x;
+  } else if (event.type === 'heal') {
+    healLinks(world.graph);
+    world.cutX = null;
+  }
+  world.groups = findGroups(world.graph);
+}
+
 export function tickWorld(world) {
+  for (const event of world.config.events) if (event.tick === world.tick) applyEvent(world, event);
   if (world.tick % world.config.protocol.stepInterval === 0) gossipStep(world);
   stepPhysics(world);
   world.tick++;
@@ -47,4 +62,16 @@ export function kick(world) {
     o.vx += world.rng.range(-500, 500);
     o.vy -= world.rng.range(200, 700);
   }
+}
+
+export function cut(world, x = world.config.world.width / 2) {
+  const event = { tick: world.tick, type: 'partition', cut: { x } };
+  world.inputs.push(event);
+  applyEvent(world, event);
+}
+
+export function heal(world) {
+  const event = { tick: world.tick, type: 'heal' };
+  world.inputs.push(event);
+  applyEvent(world, event);
 }

@@ -53,6 +53,25 @@ export function draw(ctx, scene, frame, view, time) {
     ctx.stroke();
   }
 
+  if (view.links && frame.down.length) {
+    ctx.strokeStyle = '#ff6b6b';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    for (const [a, b] of frame.down) { ctx.moveTo(x[a], y[a]); ctx.lineTo(x[b], y[b]); }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (frame.cutX !== null) {
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([18, 12]);
+    ctx.beginPath();
+    ctx.moveTo(frame.cutX, 0);
+    ctx.lineTo(frame.cutX, height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
   ctx.font = '16px system-ui, sans-serif';
   ctx.textAlign = 'center';
   for (let i = 0; i < x.length; i++) {

@@ -18,5 +18,36 @@ export function buildGraph(x, y, { k, rewire, latency }, rng) {
       else connect(i, j);
     }
   }
-  return links.map((m) => [...m].map(([to, delay]) => ({ to, delay })));
+  return links.map((m) => [...m].map(([to, delay]) => ({ to, delay, up: true })));
+}
+
+// Link state. A cut takes down every link that crosses the vertical line at cutX.
+export function cutLinks(graph, x, cutX) {
+  graph.forEach((links, i) => {
+    for (const link of links) {
+      if ((x[i] < cutX) !== (x[link.to] < cutX)) link.up = false;
+    }
+  });
+}
+
+export function healLinks(graph) {
+  for (const links of graph) for (const link of links) link.up = true;
+}
+
+// Connected components over links that are up.
+export function findGroups(graph) {
+  const group = new Int32Array(graph.length).fill(-1);
+  const sizes = [];
+  for (let start = 0; start < graph.length; start++) {
+    if (group[start] >= 0) continue;
+    const members = [start];
+    group[start] = sizes.length;
+    for (const i of members) {
+      for (const { to, up } of graph[i]) {
+        if (up && group[to] < 0) { group[to] = sizes.length; members.push(to); }
+      }
+    }
+    sizes.push(members.length);
+  }
+  return { group, sizes };
 }

@@ -12,6 +12,10 @@
   input[type=text] { width: 130px; }
   #inspector { margin-top: 10px; }
   #inspector[hidden] { display: none; }
+  #charts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
+  figure { margin: 0; width: 340px; max-width: 100%; }
+  #charts canvas { aspect-ratio: 340 / 120; background: none; }
+  figcaption { font-size: 12px; min-height: 30px; }
   table { border-collapse: collapse; margin: 6px 0; }
   th, td { border: 1px solid #444; padding: 2px 8px; text-align: left; font-weight: normal; }
 </style>
@@ -24,8 +28,10 @@
   <button id="pause">Pause</button>
   <button id="step" disabled>Step tick</button>
   <button id="vote" disabled>Step vote</button>
+  <button id="cut">Cut network</button>
+  <button id="heal">Heal</button>
   <button id="kick">Kick balls</button>
-  <label>Speed <select id="speed"><option>1</option><option>2</option><option>4</option></select></label>
+  <label>Speed <select id="speed"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
   <label>Show <select id="law"><option value="0">Gravity</option><option value="1">Friction</option></select></label>
   <label><input type="checkbox" id="rifts" checked> Rifts</label>
   <label><input type="checkbox" id="links"> Links</label>
@@ -36,6 +42,7 @@
   <span>Level 0 <span id="legend"></span> 31</span>
   <span>Tick <span id="tick">0</span></span>
   <span><span id="fps">–</span> fps</span>
+  <span id="network"></span>
   <span id="stats"></span>
   <span>Rift length <span id="riftLength">0</span></span>
   <span>Hash <span id="hash">–</span></span>
@@ -45,8 +52,11 @@
   <strong id="title"></strong> <button id="close">Close</button>
   <div id="traits"></div>
   <table><thead><tr><th>Law</th><th>Belief</th><th>Committed</th><th>Stable steps</th></tr></thead><tbody id="beliefs"></tbody></table>
-  <table><thead><tr><th>Heard from</th><th>Delay (votes)</th><th>Gravity</th><th>Friction</th></tr></thead><tbody id="heard"></tbody></table>
+  <table><thead><tr><th>Neighbour (3 sampled per vote)</th><th>Delay (votes)</th><th>Gravity</th><th>Friction</th></tr></thead><tbody id="heard"></tbody></table>
 </section>
+<h3>Metrics</h3>
+<div>Time to consensus: <span id="consensus"></span></div>
+<div id="charts"></div>
 <script type="module" src="src/ui/main.js"></script>
 </body>
 </html>

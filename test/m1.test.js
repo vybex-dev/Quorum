@@ -32,7 +32,7 @@ test('rifts appear at a difference and disappear when it is removed', () => {
 });
 
 test('inspector messages explain the last vote of a fully persuadable agent', () => {
-  const w = createWorld(makeConfig({ protocol: { rule: 'median', mutation: 0 } }));
+  const w = createWorld(makeConfig({ protocol: { rule: 'median', mutation: 0, sample: 0 } }));
   w.agents.zealot[3] = 0;
   w.agents.persuadability[3] = 1;
   for (let i = 0; i < 60; i++) tickWorld(w);

@@ -1,4 +1,5 @@
 import { draw, colour } from './render.js';
+import { createCharts, drawCharts } from './charts.js';
 import { levelToValue, LAWS } from '../sim/config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -6,6 +7,7 @@ const canvas = $('world'), ctx = canvas.getContext('2d');
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
 const view = { law: 0, links: false, numbers: false, rifts: true };
 const params = new URLSearchParams(location.search);
+const charts = createCharts($('charts'));
 let scene, frame, paused = false, fps = 0, frames = 0, since = performance.now();
 
 $('seed').value = params.get('seed') || 'quorum-0001';
@@ -28,6 +30,8 @@ worker.onmessage = ({ data }) => {
     const s = data.stats[view.law];
     $('riftLength').textContent = data.rifts.length;
     showInspector(data.inspected);
+    $('network').textContent = data.cutX === null ? 'Network whole' : 'Network CUT';
+    $('consensus').textContent = LAWS.map((id, l) => `${id}: ${data.consensus[l] === null ? 'not reached' : `tick ${data.consensus[l]}`}`).join(', ');
     $('stats').textContent = `${s.distinct} distinct values, most common is level ${s.top} (${Math.round(s.share * 100)}% of agents)`;
   }
 };
@@ -56,6 +60,8 @@ document.onkeydown = (e) => {
   else if (e.key === 'Escape') worker.postMessage({ type: 'select', agent: null });
 };
 $('step').onclick = () => { if (paused) worker.postMessage({ type: 'step' }); };
+$('cut').onclick = () => worker.postMessage({ type: 'cut' });
+$('heal').onclick = () => worker.postMessage({ type: 'heal' });
 $('kick').onclick = () => worker.postMessage({ type: 'kick' });
 
 // The nearest agent to the pointer: the one whose law applies there.
@@ -81,13 +87,13 @@ function showInspector(a) {
   $('beliefs').innerHTML = LAWS.map((id, l) =>
     `<tr><th>${id}</th><td>${value(l, a.belief[l])}</td><td>${value(l, a.committed[l])}</td><td>${Math.min(a.stable[l], a.commitAfter)}/${a.commitAfter}</td></tr>`).join('');
   $('heard').innerHTML = a.heard.map((m) =>
-    `<tr><th>Agent ${m.from}</th><td>${m.delay}</td><td>${m.values[0]}</td><td>${m.values[1]}</td></tr>`).join('');
+    `<tr><th>Agent ${m.from}</th><td>${m.delay}</td><td>${m.up ? m.values[0] : 'link cut'}</td><td>${m.up ? m.values[1] : 'link cut'}</td></tr>`).join('');
 }
 
 function render(now) {
   frames++;
   if (now - since >= 1000) { fps = Math.round((frames * 1000) / (now - since)); $('fps').textContent = fps; frames = 0; since = now; }
-  if (scene && frame) draw(ctx, scene, frame, view, now);
+  if (scene && frame) { draw(ctx, scene, frame, view, now); drawCharts(charts, frame.samples, view.law); }
   requestAnimationFrame(render);
 }
 restart();
