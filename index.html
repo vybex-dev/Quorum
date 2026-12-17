@@ -36,6 +36,8 @@
   <label>Cosmology <select id="cosmology"><option value="gossip">Democracy (gossip)</option><option value="raft">Monarchy (Raft)</option><option value="paxos">Senate (Paxos)</option><option value="pbft">Paranoia (PBFT)</option></select></label>
   <label><input type="checkbox" id="splitBrain"> Split-brain</label>
   <label>Liars % <input type="number" id="liars" min="0" max="60" step="1" value="0" style="width:56px"></label>
+  <label>Agents <input type="number" id="agents" min="10" max="20000" step="10" value="200" style="width:70px" title="Above 2,000 agents, or with moving agents, the WebAssembly engine runs (Democracy only)"></label>
+  <label><input type="checkbox" id="moving"> Moving agents</label>
   <label>Rule <select id="rule"><option value="plurality">Plurality</option><option value="median">Median</option></select></label>
   <button id="restart">Restart</button>
   <button id="pause">Pause</button>
@@ -83,6 +85,7 @@
   <span>Level 0 <span id="legend"></span> <span id="levelMax">31</span></span>
   <span>Tick <span id="tick">0</span></span>
   <span><span id="fps">–</span> fps</span>
+  <span id="engine"></span>
   <span id="network"></span>
   <span id="stats"></span>
   <span>Rift length <span id="riftLength">0</span></span>

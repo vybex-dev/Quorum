@@ -6,13 +6,42 @@ export function colour(t) {
   return `rgb(${c.join(',')})`;
 }
 
+const palettes = new Map();
+const paletteFor = (levels) => {
+  if (!palettes.has(levels)) palettes.set(levels, Array.from({ length: levels }, (_, l) => colour(l / (levels - 1))));
+  return palettes.get(levels);
+};
+let paint = null; // offscreen canvas for the field of large worlds
+const BIG = 5000; // field cells above which the field is drawn as an image
+
 // Glowing boundaries. Width and brightness both grow with the difference.
 // Edges are grouped by strength so the canvas strokes a few long paths instead of thousands.
 const BANDS = 4;
+let riftLayer = null; // drawn rifts of a large world, kept until they change
 function drawRifts(ctx, field, rifts, time) {
   const { cell } = field;
+  if (field.cols * field.rows > BIG) { // rebuilt only when the votes change, not every frame
+    if (!riftLayer || riftLayer.source !== rifts || riftLayer.width !== field.cols * cell) {
+      const canvas = riftLayer && riftLayer.width === field.cols * cell ? riftLayer.canvas : new OffscreenCanvas(field.cols * cell, field.rows * cell);
+      const layer = canvas.getContext('2d');
+      layer.clearRect(0, 0, canvas.width, canvas.height);
+      paintRifts(layer, field, rifts, 0);
+      riftLayer = { source: rifts, canvas, width: canvas.width };
+    }
+    ctx.drawImage(riftLayer.canvas, 0, 0);
+    return;
+  }
+  paintRifts(ctx, field, rifts, time);
+}
+
+function paintRifts(ctx, field, rifts, time) {
+  const { cell } = field;
+  const fine = field.cols * field.rows > BIG; // tens of thousands of segments: thin lines, no glow pass
   const paths = Array.from({ length: BANDS }, () => new Path2D());
-  for (const [c, r, vertical, strength] of rifts.edges) {
+  const edges = rifts.flat ?? rifts.edges;
+  const stride = rifts.flat ? 4 : 1;
+  for (let k = 0; k < (rifts.flat ? edges.length : edges.length); k += stride) {
+    const [c, r, vertical, strength] = rifts.flat ? [edges[k], edges[k + 1], edges[k + 2], edges[k + 3]] : edges[k];
     const path = paths[Math.min(BANDS - 1, Math.floor(strength * BANDS))];
     path.moveTo(c * cell, r * cell);
     path.lineTo(c * cell + (vertical ? 0 : cell), r * cell + (vertical ? cell : 0));
@@ -21,11 +50,13 @@ function drawRifts(ctx, field, rifts, time) {
   paths.forEach((path, band) => {
     const s = (band + 0.5) / BANDS;
     const shimmer = 0.8 + 0.2 * Math.sin(time / 180 + band * 1.7);
-    ctx.strokeStyle = `hsla(${300 + 40 * Math.sin(time / 600 + band)}, 100%, 65%, ${(0.1 + 0.35 * s) * shimmer})`;
-    ctx.lineWidth = 3 + 9 * s;
-    ctx.stroke(path);
+    if (!fine) {
+      ctx.strokeStyle = `hsla(${300 + 40 * Math.sin(time / 600 + band)}, 100%, 65%, ${(0.1 + 0.35 * s) * shimmer})`;
+      ctx.lineWidth = 3 + 9 * s;
+      ctx.stroke(path);
+    }
     ctx.strokeStyle = `rgba(255, 255, 255, ${(0.15 + 0.75 * s) * shimmer})`;
-    ctx.lineWidth = 0.5 + 2.5 * s;
+    ctx.lineWidth = fine ? 0.5 + 1.5 * s : 0.5 + 2.5 * s;
     ctx.stroke(path);
   });
 }
@@ -55,18 +86,25 @@ function drawArrows(ctx, field, committed, levels) {
 }
 
 export function draw(ctx, scene, frame, view, time) {
-  const { config, field, x, y, edges, zealot, honest, persuadability } = scene;
+  const { config, edges, zealot, honest, persuadability } = scene;
+  const x = frame.x ?? scene.x, y = frame.y ?? scene.y; // agents that move send their positions with each frame
+  const field = frame.owner ? { ...scene.field, owner: frame.owner, observed: frame.observed } : scene.field;
+  const many = x.length > 2000;
   const { width, height } = config.world;
   const law = view.law;
   const levels = Object.values(config.laws)[law].levels;
-  const shade = (level) => colour(level / (levels - 1));
+  const palette = paletteFor(levels);
+  const shade = (level) => palette[level];
 
   ctx.clearRect(0, 0, width, height);
   ctx.globalAlpha = 0.6;
-  for (let r = 0; r < field.rows; r++) {
-    for (let c = 0; c < field.cols; c++) {
-      ctx.fillStyle = shade(frame.committed[law][field.owner[r * field.cols + c]]);
-      ctx.fillRect(c * field.cell, r * field.cell, field.cell, field.cell);
+  if (field.cols * field.rows > BIG) drawFieldImage(ctx, field, frame.committed[law], palette, width, height);
+  else {
+    for (let r = 0; r < field.rows; r++) {
+      for (let c = 0; c < field.cols; c++) {
+        ctx.fillStyle = shade(frame.committed[law][field.owner[r * field.cols + c]]);
+        ctx.fillRect(c * field.cell, r * field.cell, field.cell, field.cell);
+      }
     }
   }
   ctx.globalAlpha = 1;
@@ -87,7 +125,7 @@ export function draw(ctx, scene, frame, view, time) {
     ctx.strokeStyle = 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (const [a, b] of edges) { ctx.moveTo(x[a], y[a]); ctx.lineTo(x[b], y[b]); }
+    forEachEdge(edges, scene.flatEdges, (a, b) => { ctx.moveTo(x[a], y[a]); ctx.lineTo(x[b], y[b]); });
     ctx.stroke();
   }
 
@@ -95,7 +133,7 @@ export function draw(ctx, scene, frame, view, time) {
     ctx.strokeStyle = '#ff6b6b';
     ctx.setLineDash([6, 6]);
     ctx.beginPath();
-    for (const [a, b] of frame.down) { ctx.moveTo(x[a], y[a]); ctx.lineTo(x[b], y[b]); }
+    forEachEdge(frame.down, scene.flatEdges, (a, b) => { ctx.moveTo(x[a], y[a]); ctx.lineTo(x[b], y[b]); });
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -112,7 +150,8 @@ export function draw(ctx, scene, frame, view, time) {
 
   ctx.font = '16px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  for (let i = 0; i < x.length; i++) {
+  if (many) drawDots(ctx, x, y, frame.belief[law], zealot, palette);
+  else for (let i = 0; i < x.length; i++) {
     ctx.fillStyle = shade(frame.belief[law][i]);
     ctx.strokeStyle = zealot[i] ? '#fff' : '#000';
     ctx.lineWidth = zealot[i] ? 4 : 1.5;
@@ -174,4 +213,42 @@ export function draw(ctx, scene, frame, view, time) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
+}
+
+function forEachEdge(edges, flat, visit) {
+  if (flat) for (let k = 0; k < edges.length; k += 2) visit(edges[k], edges[k + 1]);
+  else for (const [a, b] of edges) visit(a, b);
+}
+
+// Large worlds: the field is one small image stretched over the world, not thousands of rectangles.
+function drawFieldImage(ctx, field, committed, palette, width, height) {
+  const { cols, rows, owner } = field;
+  if (!paint || paint.width !== cols || paint.height !== rows) { paint = new OffscreenCanvas(cols, rows); paint.pixels = null; }
+  const pctx = paint.getContext('2d');
+  const image = paint.pixels && paint.pixels.width === cols ? paint.pixels : (paint.pixels = pctx.createImageData(cols, rows));
+  const rgb = palette.map((s) => s.match(/\d+/g).map(Number));
+  for (let i = 0; i < owner.length; i++) {
+    const c = rgb[committed[owner[i]]];
+    image.data[i * 4] = c[0]; image.data[i * 4 + 1] = c[1]; image.data[i * 4 + 2] = c[2]; image.data[i * 4 + 3] = 255;
+  }
+  pctx.putImageData(image, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(paint, 0, 0, cols * field.cell, rows * field.cell);
+}
+
+// Large worlds: agents are small squares, drawn one colour at a time. Zealots are larger and white-ringed, so they never
+// rely on colour alone.
+function drawDots(ctx, x, y, belief, zealot, palette) {
+  const buckets = palette.map(() => []);
+  for (let i = 0; i < x.length; i++) buckets[belief[i]].push(i);
+  buckets.forEach((members, level) => {
+    ctx.fillStyle = palette[level];
+    for (const i of members) if (!zealot[i]) ctx.fillRect(x[i] - 2.5, y[i] - 2.5, 5, 5);
+  });
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  buckets.forEach((members, level) => {
+    ctx.fillStyle = palette[level];
+    for (const i of members) if (zealot[i]) { ctx.fillRect(x[i] - 4, y[i] - 4, 8, 8); ctx.strokeRect(x[i] - 4, y[i] - 4, 8, 8); }
+  });
 }

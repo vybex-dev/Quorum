@@ -86,7 +86,7 @@ setInterval(() => loop(performance.now()), 1000 / 60);
 
 onmessage = ({ data }) => {
   if (data.type === 'init') init(data);
-  else if (data.type === 'pause') { paused = data.paused; snapshot(); }
+  else if (data.type === 'pause') { paused = data.paused; if (world) snapshot(); }
   else if (data.type === 'speed') speed = data.speed;
   else if (data.type === 'step') { advance(); snapshot(); }
   else if (data.type === 'select') { selected = data.agent; snapshot(); }

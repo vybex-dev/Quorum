@@ -42,7 +42,8 @@ export function decodeShare(text) {
     const c = payload.c ?? {};
     if (!isPlain(c) || Object.keys(c).some((k) => !TOP.includes(k))) return null;
     if (c.seed !== undefined && (typeof c.seed !== 'string' || c.seed.length > 64)) return null;
-    if (c.agents?.count !== undefined && !isInt(c.agents.count, 10, 2000)) return null;
+    if (c.agents?.count !== undefined && !isInt(c.agents.count, 10, 20000)) return null;
+    if (c.agents?.speed !== undefined && !(Number.isFinite(c.agents.speed) && c.agents.speed >= 0 && c.agents.speed <= 500)) return null;
     if (c.objects?.count !== undefined && !isInt(c.objects.count, 0, 500)) return null;
     if (payload.s !== undefined && typeof payload.s !== 'string') return null;
     const inputs = payload.i ?? [];

@@ -1,4 +1,4 @@
-# Quorum (milestone M7)
+# Quorum (milestone M8)
 
 A universe where five physical laws are decided by agents voting: gravity strength, friction, gravity direction, speed limit and persistence. You are the Prophet: your only power is to whisper a belief to one agent.
 
@@ -6,10 +6,20 @@ A universe where five physical laws are decided by agents voting: gravity streng
 
 1. Install Node.js 20 or newer (the LTS version from nodejs.org).
 2. Open a terminal in this folder. There is no `npm install` step.
-3. `npm test` should report 102 passing tests (about 90 seconds).
+3. `npm test` should report 108 passing tests (about 90 seconds).
 4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
 
 Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
+
+## Scale (M8)
+
+Set "Agents" up to 20,000, or tick "Moving agents". Above 2,000 agents, or with moving agents, the simulation runs in a Rust core compiled to WebAssembly (`core/`, built file `src/sim/quorum_core.wasm`, already included). That engine runs Democracy (gossip) only: Monarchy, Paranoia and Senate send real messages between all pairs of agents and stay in JavaScript, up to 2,000 agents. Scenarios are JavaScript too. The page says which engine is running ("Engine: ..." under the world).
+
+- With 200 agents the Rust core produces the same universe as the JavaScript one (same hashes). `?engine=wasm` forces it.
+- At 20,000 agents the dots become small squares (zealots larger, white-ringed), the field is drawn as an image and rifts as thin lines.
+- Moving agents take a seeded random walk (40 units per second); their links are social ties and go with them; the law at a point is still the nearest agent's.
+- Measured in headless Chromium on a 2-core machine with software rendering: 38 to 48 fps at 20,000 agents, 44 to 47 with moving agents (target: 30). Real graphics hardware should do better.
+- To rebuild the WebAssembly file after changing `core/`: install Rust, `rustup target add wasm32-unknown-unknown`, then `npm run core:wasm`. `npm run core:test` runs the Rust tests, which compare the core with the JavaScript simulation.
 
 ## Controls
 
@@ -48,6 +58,17 @@ The same experiments run from a terminal, with no graphics:
     npm run research -- all --seeds 3 --dir results
 
 `node scripts/run.js 20 > results.csv`, `scripts/compare.js` and `scripts/liars.js` from earlier milestones still work.
+
+## Publish free on Vercel
+
+Quorum is a static site: there is nothing to build and no server.
+
+1. Put the folder in a GitHub repository (the steps under GitHub Pages below, up to `git push`).
+2. On vercel.com, sign in with GitHub, "Add New", "Project", pick the repository.
+3. Framework Preset: Other. Leave Build Command and Install Command empty. Output Directory: `.` (a dot). Press Deploy.
+4. The site is at `https://YOUR-PROJECT.vercel.app`. Every `git push` redeploys it.
+
+Without GitHub: `npx vercel --prod` in this folder, answering the prompts the same way. `vercel.json` already makes sure `.wasm` files are served correctly.
 
 ## Publish free on GitHub Pages
 

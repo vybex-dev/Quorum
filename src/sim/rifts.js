@@ -47,3 +47,23 @@ export function computeRifts(field, committed, laws, weights) {
   }
   return { stress, edges, length: edges.length * field.cell };
 }
+
+// The same boundaries as computeRifts, as one flat Float32Array of [col, row, vertical, strength] quadruples. Large worlds have
+// tens of thousands of them, and an array of arrays that size is slow to build, to send between threads and to collect.
+export function computeRiftsFlat(field, committed, laws, weights) {
+  const { cols, rows, owner } = field;
+  const out = [];
+  const difference = (a, b) => {
+    let sum = 0;
+    for (let l = 0; l < laws.length; l++) sum += weights[l] * gap(laws[l], committed[l][a], committed[l][b]);
+    return sum;
+  };
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      if (c + 1 < cols) { const d = difference(owner[i], owner[i + 1]); if (d > 0) out.push(c + 1, r, 1, d); }
+      if (r + 1 < rows) { const d = difference(owner[i], owner[i + cols]); if (d > 0) out.push(c, r + 1, 0, d); }
+    }
+  }
+  return { flat: Float32Array.from(out), length: (out.length / 4) * field.cell };
+}

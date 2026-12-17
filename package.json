@@ -7,6 +7,9 @@
     "start": "node scripts/serve.js",
     "test": "node --test",
     "experiment": "node scripts/run.js",
-    "research": "node scripts/experiment.js"
+    "research": "node scripts/experiment.js",
+    "core:test": "cargo test --release --manifest-path core/Cargo.toml",
+    "core:reference": "node core/scripts/reference.mjs > core/tests/reference.txt",
+    "core:wasm": "node scripts/build-wasm.js"
   }
 }
