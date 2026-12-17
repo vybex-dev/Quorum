@@ -6,7 +6,7 @@ export const defaultConfig = {
   seed: 'quorum-0001',
   world: { width: 1600, height: 900, cell: 25 },
   agents: { count: 200, observerRatio: 0.1, sightRadius: 120, zealotRatio: 0.02, liarRatio: 0 },
-  network: { topology: 'small-world', k: 6, rewire: 0.1, latency: [1, 3], drop: 0 },
+  network: { topology: 'small-world', k: 6, rewire: 0.1, bridge: 0.04, bridges: 3, latency: [1, 3], drop: 0 }, // topology: knn, small-world, clustered or islands
   protocol: { name: 'gossip', rule: 'plurality', stepInterval: 6, sample: 3, mutation: 0.005, commitAfter: 5, splitBrain: false, proposeRate: 0.03 },
   laws: {
     gravity_strength: { levels: 32, min: 0, max: 2 },

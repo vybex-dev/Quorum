@@ -1,4 +1,4 @@
-# Quorum (milestone M6)
+# Quorum (milestone M7)
 
 A universe where five physical laws are decided by agents voting: gravity strength, friction, gravity direction, speed limit and persistence. You are the Prophet: your only power is to whisper a belief to one agent.
 
@@ -6,7 +6,7 @@ A universe where five physical laws are decided by agents voting: gravity streng
 
 1. Install Node.js 20 or newer (the LTS version from nodejs.org).
 2. Open a terminal in this folder. There is no `npm install` step.
-3. `npm test` should report 86 passing tests (about 50 seconds).
+3. `npm test` should report 102 passing tests (about 90 seconds).
 4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
 
 Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
@@ -26,13 +26,28 @@ Opening index.html by double-clicking does not work: browsers block modules and 
 - **Whispering.** Click an agent, pick a law and a level in the "Whisper" row of the inspector, press the button. The agent takes it up with probability equal to its persuadability (tick "Dot size = persuadability" to see it; zealots never listen). One whisper every 2 seconds (120 ticks). What happens next is up to the cosmology: in Democracy (gossip) a lone whisper is talked out of it again, in the Senate (Paxos) one persuaded agent can put it to a vote, in Monarchy (Raft) and Paranoia (PBFT) only the plurality of beliefs counts.
 - **Scenarios.** The "Scenario" menu has five puzzles: The Lone Prophet, Swing Vote, Frozen Realm, Plurality Rule, Byzantine Invasion. Each states a goal (95% of agents committed to a target value, held for 3 seconds) and a time limit. Score = 1000 less 2 per second, 75 per whisper and 1 per collateral rift cell (rifts on laws other than the target), 0 if you run out of time. The link `?scenario=swing-vote` opens one directly. Cut and Heal are locked in scenarios, except Heal in Frozen Realm.
 - Space pauses. While paused, "." steps one tick and "v" steps one vote.
-- The seed, rule, cosmology and liar share are in the URL, so a link recreates the starting universe (kicks are not in the URL).
+- **Sharing.** "Copy link" makes a link to this universe: the config (as a difference from the defaults) plus everything you did in it, whispers, kicks, cuts and heals. Opening the link replays it tick for tick. "Save" keeps the same thing in this browser under a name; "Load" and "Delete" manage the list. "Download metrics CSV" writes the live metrics (the last 5 minutes, one row per half second).
+- The seed, rule, cosmology and liar share are also in the plain URL, so a link recreates the starting universe.
 
-## Experiments
+## Research mode
 
-`node scripts/run.js 20 > results.csv` runs 20 seeds per voting rule without graphics.
+Open "Research mode" under the world, pick an experiment, choose a number of seeds and press Run. It runs in its own worker, so the page stays usable, then draws a chart (the numbers are on the chart and in a table underneath) and offers the CSV. "Copy link to this run" gives a link that sets up and runs exactly that experiment when opened, for example `?experiment=E3&seeds=3&prefix=q`. The same experiment, seed count and prefix give the same CSV on any machine, and the fingerprint shown under the table lets you check.
 
-`node scripts/liars.js 5 > liars.csv` is experiment E3: it grows the liar count under PBFT and records whether the world still commits. With 200 agents it keeps working with 66 liars (33%) and stops completely at 67.
+| | Question | Default seeds |
+|---|---|---|
+| E1 | How long until 95% of agents agree, by topology (knn, small-world, clustered, islands) and cosmology? | 3 |
+| E2 | How much mutation can an agreed gossip universe take, and how much do zealots help? A phase diagram. | 3 |
+| E3 | How many liars can Paranoia take? Theory says a third: 66 of 200 works, 67 stops. | 3 |
+| E4 | After a cut and a heal, does one side win, do they compromise, or does the rift stay? | 5 |
+| E5 | How many whispers flip a law, as a function of how well connected the whispered agents are? | 5 |
+
+The same experiments run from a terminal, with no graphics:
+
+    npm run research -- --list
+    npm run research -- E3 --seeds 5 > e3.csv
+    npm run research -- all --seeds 3 --dir results
+
+`node scripts/run.js 20 > results.csv`, `scripts/compare.js` and `scripts/liars.js` from earlier milestones still work.
 
 ## Publish free on GitHub Pages
 

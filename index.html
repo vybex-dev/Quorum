@@ -17,6 +17,10 @@
   #result { margin-top: 6px; padding: 6px 10px; border: 2px solid #fff; font-weight: bold; }
   #whisper { margin: 8px 0; padding: 6px 0; border-top: 1px solid #444; }
   progress { width: 200px; vertical-align: middle; }
+  #research { margin-top: 14px; padding: 6px 12px; border: 1px solid #444; max-width: 1600px; }
+  #research summary { cursor: pointer; font-weight: bold; }
+  #expChart { width: 960px; max-width: 100%; height: auto; display: block; margin: 8px 0; }
+  #expLinkText, #shareText { width: 420px; max-width: 90%; }
   #inspector[hidden], table[hidden] { display: none; }
   #charts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
   figure { margin: 0; width: 340px; max-width: 100%; }
@@ -46,6 +50,16 @@
   <label><input type="checkbox" id="sight"> Sight</label>
   <label><input type="checkbox" id="links"> Links</label>
   <label><input type="checkbox" id="numbers"> Levels</label>
+</div>
+<div class="bar">
+  <button id="shareCopy">Copy link</button>
+  <button id="metricsCsv">Download metrics CSV</button>
+  <input type="text" id="shareText" readonly aria-label="Share link" placeholder="A link to this universe, with everything you have done in it">
+  <input type="text" id="saveName" placeholder="Name" aria-label="Name for this universe" style="width:110px">
+  <button id="save">Save</button>
+  <select id="saved" aria-label="Saved universes"><option value="">Saved universes</option></select>
+  <button id="load">Load</button>
+  <button id="forget">Delete</button>
 </div>
 <div class="bar">
   <label>Scenario <select id="scenario"><option value="">Free play</option></select></label>
@@ -92,6 +106,28 @@
 <h3>Metrics</h3>
 <div>Time to consensus: <span id="consensus"></span></div>
 <div id="charts"></div>
+<details id="research">
+  <summary>Research mode</summary>
+  <div class="bar">
+    <label>Experiment <select id="exp"></select></label>
+    <label>Seeds <input type="number" id="expSeeds" min="1" max="50" style="width:56px"></label>
+    <label>Seed prefix <input type="text" id="expPrefix" value="q" style="width:80px"></label>
+    <button id="expRun">Run</button>
+    <button id="expCancel" hidden>Cancel</button>
+    <progress id="expProgress" max="1" value="0" hidden></progress>
+    <span id="expStatus" role="status"></span>
+  </div>
+  <p id="expQuestion"></p>
+  <canvas id="expChart" width="960" height="400" role="img" aria-label="Experiment result; the same numbers are in the table below"></canvas>
+  <table id="expTable"></table>
+  <div class="bar">
+    <button id="expCsv" disabled>Download CSV</button>
+    <button id="expLink">Copy link to this run</button>
+    <input type="text" id="expLinkText" readonly aria-label="Link to this experiment">
+    <span>Fingerprint <span id="expHash">–</span></span>
+  </div>
+  <p>The same experiment, seed count and prefix give the same CSV on any machine; the fingerprint lets you check. From a terminal: <code>npm run research -- E3 --seeds 3</code>.</p>
+</details>
 <script type="module" src="src/ui/main.js"></script>
 </body>
 </html>

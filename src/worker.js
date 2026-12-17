@@ -1,11 +1,12 @@
 import { makeConfig, LAWS } from './sim/config.js';
-import { createWorld, tickWorld, kick, cut, heal, whisper } from './sim/world.js';
+import { createWorld, tickWorld, kick, cut, heal, whisper, replayInput } from './sim/world.js';
+import { samplesToCsv } from './sim/csv.js';
 import { startScenario, updateSession, GOAL_SHARE, HOLD_TICKS } from './sim/scenarios.js';
 import { lawStats, stateHash, sample } from './sim/metrics.js';
 import { computeRifts } from './sim/rifts.js';
 import { inspectAgent } from './sim/inspect.js';
 
-let session = null, lastWhisper = null;
+let session = null, lastWhisper = null, pending = []; // pending: logged inputs still to be replayed
 let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null, selected = null, samples = [], consensus = LAWS.map(() => null);
 
 function takeSample() {
@@ -15,6 +16,7 @@ function takeSample() {
 }
 
 function advance() {
+  while (pending.length && pending[0].tick <= world.tick) replayInput(world, pending.shift());
   tickWorld(world);
   if (session) updateSession(session, world);
   // First tick at which every agent has committed the same value.
@@ -26,13 +28,14 @@ function advance() {
   if (world.tick % 600 === 0) checkpoint = { hash: stateHash(world), tick: world.tick };
 }
 
-function init({ seed, rule, name, splitBrain, liars = 0 }) {
+function init({ overrides = {}, inputs = [] }) {
   session = null;
-  begin(createWorld(makeConfig({ seed, protocol: { rule, name, splitBrain }, agents: { liarRatio: liars } })));
+  begin(createWorld(makeConfig(overrides)), inputs);
 }
 
-function begin(created) {
+function begin(created, inputs = []) {
   world = created;
+  pending = [...inputs].sort((a, b) => a.tick - b.tick);
   lastWhisper = null;
   checkpoint = null;
   selected = null;
@@ -93,7 +96,9 @@ onmessage = ({ data }) => {
     while (world.step === step) advance();
     snapshot();
   }
-  else if (data.type === 'scenario') { const started = startScenario(data.id); session = started.session; begin(started.world); }
+  else if (data.type === 'scenario') { const started = startScenario(data.id); session = started.session; begin(started.world, data.inputs); }
+  else if (data.type === 'inputs') postMessage({ type: 'inputs', inputs: world.inputs });
+  else if (data.type === 'csv') postMessage({ type: 'csv', text: samplesToCsv(samples, LAWS) });
   else if (data.type === 'whisper') {
     const result = whisper(world, data.agent, data.law, data.level);
     lastWhisper = { ...result, tick: world.tick, agent: data.agent, law: data.law, level: data.level, persuadability: world.agents.persuadability[data.agent] };

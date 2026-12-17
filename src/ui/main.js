@@ -2,6 +2,8 @@ import { draw, colour } from './render.js';
 import { createCharts, drawCharts } from './charts.js';
 import { describeLaw, LAWS, LAW } from '../sim/config.js';
 import { scenarios } from '../sim/scenarios.js';
+import { encodeShare, decodeShare, diffConfig } from '../sim/share.js';
+import { initResearch } from './research.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('world'), ctx = canvas.getContext('2d');
@@ -38,10 +40,19 @@ function restart() {
   $('splitBrain').disabled = name === 'gossip';
   scene = frame = null;
   view.size = $('size').checked;
-  worker.postMessage({ type: 'init', seed, rule, name, splitBrain, liars: liars / 100 });
+  worker.postMessage({ type: 'init', overrides: { seed, protocol: { rule, name, splitBrain }, agents: { liarRatio: liars / 100 } } });
 }
 
 worker.onmessage = ({ data }) => {
+  if (data.type === 'inputs') { waiting?.(data.inputs); waiting = null; return; }
+  if (data.type === 'csv') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data.text], { type: 'text/csv' }));
+    a.download = `quorum-metrics-${scene.config.seed}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    return;
+  }
   if (data.type === 'init') { scene = data; showLegend(); showScenario(data.scenario); fillLevels(Number($('wLaw').value)); if (data.scenario) $('wLevel').value = data.scenario.target.level; }
   else if (scene) { // drop frames left over from the previous universe
     frame = data;
@@ -58,12 +69,13 @@ worker.onmessage = ({ data }) => {
   }
 };
 
-$('restart').onclick = restart;
-$('rule').onchange = restart;
-$('cosmology').onchange = restart;
-$('splitBrain').onchange = restart;
-$('liars').onchange = restart;
+$('restart').onclick = () => restart();
+$('rule').onchange = () => restart();
+$('cosmology').onchange = () => restart();
+$('splitBrain').onchange = () => restart();
+$('liars').onchange = () => restart();
 $('seed').onkeydown = (e) => { if (e.key === 'Enter') restart(); };
+$('scenario').onchange = (e) => (e.target.value ? playScenario(e.target.value) : restart());
 function showLegend() {
   const levels = scene ? scene.config.laws[LAWS[view.law]].levels : 32;
   $('levelMax').textContent = levels - 1;
@@ -74,7 +86,6 @@ $('wGo').onclick = () => {
   if (frame && frame.inspected) worker.postMessage({ type: 'whisper', agent: frame.inspected.id, law: Number($('wLaw').value), level: Number($('wLevel').value) });
 };
 $('size').onchange = (e) => { view.size = e.target.checked; };
-$('scenario').onchange = (e) => (e.target.value ? playScenario(e.target.value) : restart());
 $('retry').onclick = () => playScenario(scene.scenario.id);
 $('sight').onchange = (e) => { view.sight = e.target.checked; };
 $('links').onchange = (e) => { view.links = e.target.checked; };
@@ -114,11 +125,60 @@ function agentUnder(e) {
 canvas.onclick = (e) => { if (scene) worker.postMessage({ type: 'select', agent: agentUnder(e) }); };
 $('close').onclick = () => worker.postMessage({ type: 'select', agent: null });
 
-function playScenario(id) {
+function playScenario(id, inputs) {
   history.replaceState(null, '', `?${new URLSearchParams({ scenario: id })}`);
   scene = frame = null;
-  worker.postMessage({ type: 'scenario', id });
+  worker.postMessage({ type: 'scenario', id, inputs });
 }
+
+// Share links (section 10.5): the config as a difference from the defaults, plus everything the player did, so
+// opening the link replays the same universe. Saved universes are the same text kept in localStorage.
+let waiting = null;
+const withInputs = (then) => { waiting = then; worker.postMessage({ type: 'inputs' }); };
+const payload = (inputs) => (scene.scenario ? { s: scene.scenario.id, i: inputs } : { c: diffConfig(scene.config), i: inputs });
+const linkFor = (p) => `${location.origin}${location.pathname}?${new URLSearchParams({ u: encodeShare(p) })}`;
+
+function startShared({ c = {}, s, i = [] }) {
+  if (s && scenarios.some((sc) => sc.id === s)) return playScenario(s, i);
+  const protocol = c.protocol ?? {};
+  $('seed').value = c.seed ?? 'quorum-0001';
+  $('cosmology').value = ['raft', 'paxos', 'pbft'].includes(protocol.name) ? protocol.name : 'gossip';
+  $('rule').value = protocol.rule === 'median' ? 'median' : 'plurality';
+  $('splitBrain').checked = !!protocol.splitBrain;
+  $('liars').value = Math.round((c.agents?.liarRatio ?? 0) * 100);
+  $('rule').disabled = $('cosmology').value !== 'gossip';
+  $('splitBrain').disabled = $('cosmology').value === 'gossip';
+  scene = frame = null;
+  worker.postMessage({ type: 'init', overrides: c, inputs: i });
+}
+
+const saved = () => { try { return JSON.parse(localStorage.getItem('quorum:universes')) || {}; } catch { return {}; } };
+function listSaved(chosen = '') {
+  $('saved').replaceChildren(new Option('Saved universes', ''), ...Object.keys(saved()).map((name) => new Option(name, name)));
+  $('saved').value = chosen;
+}
+$('shareCopy').onclick = () => withInputs(async (inputs) => {
+  const link = linkFor(payload(inputs));
+  $('shareText').value = link;
+  $('shareText').select();
+  try { await navigator.clipboard.writeText(link); } catch { /* the link is in the box */ }
+});
+$('save').onclick = () => withInputs((inputs) => {
+  const name = $('saveName').value.trim() || `${(scene.scenario ? scene.scenario.title : scene.config.seed)} ${new Date().toISOString().slice(0, 16)}`;
+  try { localStorage.setItem('quorum:universes', JSON.stringify({ ...saved(), [name]: encodeShare(payload(inputs)) })); } catch { /* storage is full or off */ }
+  listSaved(name);
+});
+$('load').onclick = () => {
+  const found = decodeShare(saved()[$('saved').value]);
+  if (found) startShared(found);
+};
+$('forget').onclick = () => {
+  const all = saved();
+  delete all[$('saved').value];
+  try { localStorage.setItem('quorum:universes', JSON.stringify(all)); } catch { /* ignore */ }
+  listSaved();
+};
+$('metricsCsv').onclick = () => worker.postMessage({ type: 'csv' });
 
 function showScenario(sc) {
   $('scenarioPanel').hidden = !sc;
@@ -191,6 +251,10 @@ function render(now) {
   if (scene && frame) { draw(ctx, scene, frame, view, now); if (now - chartsAt > 250) { drawCharts(charts, frame.samples, view.law, scene.config.laws[LAWS[view.law]].levels); chartsAt = now; } }
   requestAnimationFrame(render);
 }
-const wanted = params.get('scenario');
-if (scenarios.some((sc) => sc.id === wanted)) playScenario(wanted); else restart();
+const wanted = params.get('scenario'), shared = decodeShare(params.get('u'));
+listSaved();
+initResearch(params);
+if (shared) startShared(shared);
+else if (scenarios.some((sc) => sc.id === wanted)) playScenario(wanted);
+else restart();
 requestAnimationFrame(render);
