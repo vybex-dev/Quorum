@@ -49,14 +49,14 @@ function paintRifts(ctx, field, rifts, time) {
   ctx.lineCap = 'square';
   paths.forEach((path, band) => {
     const s = (band + 0.5) / BANDS;
-    const shimmer = 0.8 + 0.2 * Math.sin(time / 180 + band * 1.7);
+    const shimmer = 0.92 + 0.08 * Math.sin(time / 400 + band * 1.7);
     if (!fine) {
-      ctx.strokeStyle = `hsla(${300 + 40 * Math.sin(time / 600 + band)}, 100%, 65%, ${(0.1 + 0.35 * s) * shimmer})`;
-      ctx.lineWidth = 3 + 9 * s;
+      ctx.strokeStyle = `hsla(${300 + 40 * Math.sin(time / 600 + band)}, 100%, 70%, ${(0.05 + 0.2 * s) * shimmer})`;
+      ctx.lineWidth = 2 + 5 * s;
       ctx.stroke(path);
     }
-    ctx.strokeStyle = `rgba(255, 255, 255, ${(0.15 + 0.75 * s) * shimmer})`;
-    ctx.lineWidth = fine ? 0.5 + 1.5 * s : 0.5 + 2.5 * s;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${(0.2 + 0.7 * s) * shimmer})`;
+    ctx.lineWidth = fine ? 0.5 + 1.5 * s : 0.5 + 1.8 * s;
     ctx.stroke(path);
   });
 }
@@ -97,7 +97,7 @@ export function draw(ctx, scene, frame, view, time) {
   const shade = (level) => palette[level];
 
   ctx.clearRect(0, 0, width, height);
-  ctx.globalAlpha = 0.6;
+  ctx.globalAlpha = 0.55;
   if (field.cols * field.rows > BIG) drawFieldImage(ctx, field, frame.committed[law], palette, width, height);
   else {
     for (let r = 0; r < field.rows; r++) {

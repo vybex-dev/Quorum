@@ -3,134 +3,288 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quorum</title>
+<title>Quorum: a universe where physics is decided by vote</title>
+<meta name="description" content="Agents vote on the laws of physics. Cut the network, heal it, whisper a belief, and watch reality argue with itself.">
 <style>
-  body { margin: 0; padding: 12px 16px; background: #111; color: #eee; font: 14px system-ui, sans-serif; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
-  canvas { display: block; width: 100%; max-width: 1600px; aspect-ratio: 16 / 9; background: #000; }
-  #legend { display: inline-block; width: 140px; height: 10px; }
-  input[type=text] { width: 130px; }
-  #inspector { margin-top: 10px; }
-  #scenarioPanel { margin-top: 10px; padding: 8px 12px; border: 1px solid #444; max-width: 1600px; }
-  #scenarioPanel[hidden], #result[hidden], #whisper[hidden] { display: none; }
+  :root {
+    color-scheme: dark;
+    --bg: #12141a; --panel: #191c24; --panel-2: #20242e; --line: #2d323f;
+    --text: #eceae3; --muted: #a2a8b6; --accent: #8fd3f4; --warn: #f0b27a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); font-variant-numeric: tabular-nums; }
+  h1, h2, h3, summary.section { font-family: var(--serif); font-weight: 600; letter-spacing: 0.005em; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px 24px; max-width: 1780px; margin: 0 auto; padding: 18px 22px 48px; }
+  @media (max-width: 1100px) { .app { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 40px; } }
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.1; }
+  .tagline { margin: 0; color: var(--muted); font-size: 16px; max-width: 70ch; }
+  main, aside { min-width: 0; }
+  main { display: flex; flex-direction: column; gap: 12px; }
+  aside { display: flex; flex-direction: column; gap: 14px; }
+
+  button, select, input { font: inherit; color: var(--text); }
+  button, select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover:not(:disabled), select:hover:not(:disabled) { border-color: #4a5164; }
+  button:disabled, select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
+  input[type=text], input[type=number] { background: #0e1015; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; min-width: 92px; }
+  button.primary:hover:not(:disabled) { background: #fff; }
+  label { color: var(--muted); }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  label.field > input, label.field > select { color: var(--text); font-size: 15px; }
+  label.check { display: inline-flex; align-items: center; gap: 7px; color: var(--text); cursor: pointer; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
+
+  /* laws as tabs: which law the map shows */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab { border-radius: 999px; padding: 6px 14px; background: transparent; color: var(--muted); }
+  .tab[aria-selected=true] { background: var(--panel-2); color: var(--text); border-color: var(--accent); }
+  #lawHelp { margin: 0; color: var(--muted); min-height: 1.55em; }
+  #lawHelp b { color: var(--text); font-weight: 600; }
+
+  .stage { position: relative; }
+  canvas#world { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--line); border-radius: 10px; cursor: crosshair; }
+  .scale { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  #legend { flex: 0 1 260px; height: 10px; border-radius: 5px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .bar .spacer { flex: 1; }
+  .status { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .status b { font-weight: 600; }
+  .status .state-cut { color: var(--warn); }
+  .tech { color: var(--muted); font-size: 12.5px; margin: 0; }
+  .layers { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; }
+  .key li { display: inline-flex; align-items: center; gap: 8px; }
+  .key svg { flex: none; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h2 { margin: 0 0 8px; font-size: 19px; }
+  .card p { margin: 6px 0; }
+  details.card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "+"; color: var(--muted); font-size: 20px; line-height: 1; }
+  details.card[open] > summary::after { content: "\2212"; }
+  details.card[open] > summary { margin-bottom: 10px; }
+  summary.section { font-size: 19px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13.5px; }
+
+  .try { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .try li { display: grid; grid-template-columns: 128px 1fr; gap: 12px; align-items: center; }
+  .try button { white-space: nowrap; }
+  .try span { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .grid2 .wide { grid-column: 1 / -1; }
+
+  #scenarioPanel { background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 16px; }
+  #scenarioPanel[hidden], #result[hidden], #inspector[hidden], table[hidden], [hidden] { display: none !important; }
   #scenarioPanel p { margin: 4px 0; }
-  #result { margin-top: 6px; padding: 6px 10px; border: 2px solid #fff; font-weight: bold; }
-  #whisper { margin: 8px 0; padding: 6px 0; border-top: 1px solid #444; }
-  progress { width: 200px; vertical-align: middle; }
-  #research { margin-top: 14px; padding: 6px 12px; border: 1px solid #444; max-width: 1600px; }
-  #research summary { cursor: pointer; font-weight: bold; }
-  #expChart { width: 960px; max-width: 100%; height: auto; display: block; margin: 8px 0; }
-  #expLinkText, #shareText { width: 420px; max-width: 90%; }
-  #inspector[hidden], table[hidden] { display: none; }
-  #charts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
+  #result { margin-top: 8px; padding: 8px 12px; border: 2px solid var(--text); border-radius: 8px; font-weight: 600; }
+  progress { width: 220px; max-width: 100%; vertical-align: middle; accent-color: var(--accent); }
+
+  #inspector h2 { display: flex; justify-content: space-between; align-items: center; }
+  #whisper { margin: 10px 0; padding: 10px 0; border-block: 1px solid var(--line); display: grid; gap: 8px; }
+  #whisper .bar { gap: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 8px 3px 0; text-align: left; font-weight: normal; }
+  thead th { color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+
+  #charts { display: flex; flex-wrap: wrap; gap: 12px 20px; }
   figure { margin: 0; width: 340px; max-width: 100%; }
-  #charts canvas { aspect-ratio: 340 / 120; background: none; }
-  figcaption { font-size: 12px; min-height: 30px; }
-  table { border-collapse: collapse; margin: 6px 0; }
-  th, td { border: 1px solid #444; padding: 2px 8px; text-align: left; font-weight: normal; }
+  #charts canvas { width: 100%; aspect-ratio: 340 / 120; background: none; }
+  figcaption { font-size: 12.5px; min-height: 32px; color: var(--muted); }
+  #expChart { width: 960px; max-width: 100%; height: auto; display: block; margin: 8px 0; }
+  #expLinkText, #shareText { width: 100%; }
+  #research summary { cursor: pointer; }
+  .tail { margin: 0; }
+
+  /* Narrow screens: one column, in the order a newcomer needs things (map, controls, explanation, tools, charts). */
+  @media (max-width: 1100px) {
+    .app { display: flex; flex-direction: column; gap: 12px; }
+    main, aside { display: contents; }
+    header { order: 0; }
+    #scenarioPanel { order: 1; } .lawbox { order: 2; } .stage { order: 3; } .transport { order: 4; } .status { order: 5; }
+    #inspector { order: 6; } .scale { order: 7; } .layers { order: 8; } .key { order: 9; }
+    #intro { order: 10; } .trycard { order: 11; } #universe { order: 12; } #puzzles { order: 13; } #share { order: 14; }
+    #metrics { order: 15; } #research { order: 16; } .tail { order: 17; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+    .tab { white-space: nowrap; flex: none; }
+    h1 { font-size: 26px; }
+  }
 </style>
 </head>
 <body>
-<div class="bar">
-  <label>Seed <input type="text" id="seed"></label>
-  <label>Cosmology <select id="cosmology"><option value="gossip">Democracy (gossip)</option><option value="raft">Monarchy (Raft)</option><option value="paxos">Senate (Paxos)</option><option value="pbft">Paranoia (PBFT)</option></select></label>
-  <label><input type="checkbox" id="splitBrain"> Split-brain</label>
-  <label>Liars % <input type="number" id="liars" min="0" max="60" step="1" value="0" style="width:56px"></label>
-  <label>Agents <input type="number" id="agents" min="10" max="20000" step="10" value="200" style="width:70px" title="Above 2,000 agents, or with moving agents, the WebAssembly engine runs (Democracy only)"></label>
-  <label><input type="checkbox" id="moving"> Moving agents</label>
-  <label>Rule <select id="rule"><option value="plurality">Plurality</option><option value="median">Median</option></select></label>
-  <button id="restart">Restart</button>
-  <button id="pause">Pause</button>
-  <button id="step" disabled>Step tick</button>
-  <button id="vote" disabled>Step vote</button>
-  <button id="cut">Cut network</button>
-  <button id="heal">Heal</button>
-  <button id="kick">Kick balls</button>
-  <label>Speed <select id="speed"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
-  <label>Show <select id="law"><option value="0">Gravity strength</option><option value="1">Friction</option><option value="2">Gravity direction</option><option value="3">Speed limit</option><option value="4">Persistence</option></select></label>
-  <label><input type="checkbox" id="rifts" checked> Rifts</label>
-  <label><input type="checkbox" id="sight"> Sight</label>
-  <label><input type="checkbox" id="links"> Links</label>
-  <label><input type="checkbox" id="numbers"> Levels</label>
+<div class="app">
+  <header>
+    <h1>Quorum</h1>
+    <p class="tagline">A universe where the laws of physics are decided by vote.</p>
+  </header>
+
+  <main>
+    <section id="scenarioPanel" hidden aria-live="polite">
+      <strong id="scTitle"></strong> <span id="scCosmology" class="muted"></span>
+      <p id="scBrief"></p>
+      <p><strong>Goal:</strong> <span id="scGoal"></span>. <span id="scHint" class="muted"></span></p>
+      <div>
+        <progress id="scProgress" max="1" value="0"></progress> <span id="scShare"></span><br>
+        <span class="muted">Time left</span> <span id="scTime"></span> s
+        &nbsp;·&nbsp; <span class="muted">Whispers</span> <span id="scWhispers">0</span>
+        &nbsp;·&nbsp; <span class="muted">Collateral rift cells</span> <span id="scCollateral">0</span>
+      </div>
+      <div id="result" role="status" hidden></div>
+    </section>
+
+    <div class="lawbox">
+      <div class="tabs" id="lawTabs" role="tablist" aria-label="Law shown on the map"></div>
+      <p id="lawHelp"></p>
+      <select id="law" aria-label="Law shown on the map" hidden>
+        <option value="0">Gravity strength</option><option value="1">Friction</option><option value="2">Gravity direction</option><option value="3">Speed limit</option><option value="4">Persistence</option>
+      </select>
+    </div>
+
+    <div class="stage"><canvas id="world" width="1600" height="900" aria-label="The universe: coloured regions show the law in force, dots are voting agents, white circles are balls"></canvas></div>
+
+    <div class="bar transport">
+      <button id="pause" class="primary">Pause</button>
+      <button id="step" disabled title="While paused: advance one tick (key: .)">Step</button>
+      <button id="vote" disabled title="While paused: run until the next vote (key: v)">Next vote</button>
+      <label class="check muted">Speed <select id="speed" aria-label="Speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label>
+      <span class="spacer"></span>
+      <button id="restart" title="Start this universe again from the beginning">Restart</button>
+    </div>
+
+    <div class="status" role="status">
+      <span>Time <b id="clock">0</b> s</span>
+      <span id="network">Network connected</span>
+      <span id="stats"></span>
+    </div>
+
+    <div class="scale"><span>Level <span id="levelMin">0</span></span><span id="legend"></span><span>Level <span id="levelMax">31</span></span><span class="muted" id="legendNote"></span></div>
+
+    <div class="layers" aria-label="Map layers">
+      <label class="check"><input type="checkbox" id="rifts" checked> Disagreements</label>
+      <label class="check"><input type="checkbox" id="links"> Connections</label>
+      <label class="check"><input type="checkbox" id="sight"> Unwatched areas</label>
+      <label class="check"><input type="checkbox" id="numbers"> Belief numbers</label>
+      <label class="check"><input type="checkbox" id="size"> Dot size shows open-mindedness</label>
+    </div>
+
+    <ul class="key" aria-label="Map key">
+      <li><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6" fill="#3b9c8f" stroke="#000" stroke-width="1.5"/></svg>Agent: its colour is what it believes</li>
+      <li><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="3" width="12" height="12" fill="#3b9c8f" stroke="#fff" stroke-width="2.5"/></svg>Zealot: never changes its mind</li>
+      <li><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#fff" stroke="#000" stroke-width="1.5"/></svg>Ball: obeys the law where it is</li>
+      <li><svg width="22" height="18" viewBox="0 0 22 18"><path d="M2 14 L8 4 L14 12 L20 3" fill="none" stroke="#f5c6f0" stroke-width="2.5" stroke-linecap="round"/></svg>Glowing line: two regions disagree here</li>
+    </ul>
+
+    <details class="card" id="metrics">
+      <summary class="section">Charts over time</summary>
+      <p class="muted small">All charts follow the law selected above. Point at a chart to read earlier values. Time to agreement: <span id="consensus"></span></p>
+      <div id="charts"></div>
+      <div class="bar" style="margin-top:10px"><button id="metricsCsv">Download these numbers (CSV)</button></div>
+    </details>
+  </main>
+
+  <aside>
+    <details class="card" id="intro" open>
+      <summary class="section">How to read this</summary>
+      <p>Each dot is an agent with an opinion about how physics should work. Agents talk to their neighbours and vote. Whatever a region settles on becomes the law there, and the white balls obey it.</p>
+      <p class="muted small">The coloured regions show one law at a time (pick it above the map). When neighbouring regions settle on different values, a glowing line appears between them. Click anywhere on the map to meet the agent that rules that spot.</p>
+    </details>
+
+    <section class="card trycard" aria-labelledby="tryHead">
+      <h2 id="tryHead">Try this</h2>
+      <ul class="try">
+        <li><button id="cut">Cut network</button><span>Splits the world in two. Each half keeps voting alone and may end up with different laws.</span></li>
+        <li><button id="heal">Heal</button><span>Reconnects the halves. Watch the glowing line where they disagree.</span></li>
+        <li><button id="kick">Kick balls</button><span>Throws the balls into the air so you can see gravity and friction at work.</span></li>
+      </ul>
+      <p class="muted small">The network is cut automatically at 50 s and healed at 150 s.</p>
+    </section>
+
+    <section class="card" id="inspector" hidden aria-labelledby="title">
+      <h2><span id="title"></span> <button id="close" aria-label="Close agent details">Close</button></h2>
+      <div id="traits" class="muted small"></div>
+      <div id="whisper">
+        <strong>Whisper a belief</strong>
+        <div class="bar"><select id="wLaw" aria-label="Law"></select><select id="wLevel" aria-label="Level"></select></div>
+        <button id="wGo">Whisper to this agent</button>
+        <span id="wState" class="muted small"></span>
+      </div>
+      <div class="tablewrap">
+        <table><thead><tr><th>Law</th><th>Belief</th><th>In force</th><th>Steady</th></tr></thead><tbody id="beliefs"></tbody></table>
+        <table id="heardTable"><thead id="heardHead"></thead><tbody id="heard"></tbody></table>
+        <table id="messageTable"><thead><tr><th>Recent message from</th><th>Kind</th><th>Vote</th></tr></thead><tbody id="messages"></tbody></table>
+      </div>
+    </section>
+
+    <details class="card" id="universe">
+      <summary class="section">Shape the universe</summary>
+      <div class="grid2">
+        <label class="field wide">How they decide
+          <select id="cosmology">
+            <option value="gossip">Democracy: neighbours copy each other</option>
+            <option value="raft">Monarchy: an elected leader decides</option>
+            <option value="paxos">Senate: proposals need a majority</option>
+            <option value="pbft">Paranoia: survives liars, needs 2/3</option>
+          </select>
+        </label>
+        <label class="field">Agents<input type="number" id="agents" min="10" max="20000" step="10" value="200" title="Above 2,000 agents, or with moving agents, the fast Rust engine runs (Democracy only)"></label>
+        <label class="field">Seed<input type="text" id="seed" title="The same seed and settings always give the same universe"></label>
+        <label class="field">Voting rule<select id="rule"><option value="plurality">Most common wins</option><option value="median">Middle value wins</option></select></label>
+        <label class="field">Liars (%)<input type="number" id="liars" min="0" max="60" step="1" value="0"></label>
+        <label class="check"><input type="checkbox" id="moving"> Moving agents</label>
+        <label class="check"><input type="checkbox" id="splitBrain"> Split-brain</label>
+      </div>
+      <p class="muted small" id="engineNote">Press Restart to apply. <span id="engine"></span></p>
+    </details>
+
+    <details class="card" id="puzzles">
+      <summary class="section">Puzzles</summary>
+      <p class="muted small">Five challenges: use as few whispers as you can to change a law.</p>
+      <label class="field">Choose a puzzle<select id="scenario"><option value="">Free play</option></select></label>
+      <p><button id="retry" hidden>Retry this puzzle</button></p>
+    </details>
+
+    <details class="card" id="share">
+      <summary class="section">Share and save</summary>
+      <p class="muted small">A link recreates this exact universe, including everything you did in it.</p>
+      <div class="bar"><button id="shareCopy">Copy link</button></div>
+      <input type="text" id="shareText" readonly aria-label="Share link" placeholder="Your link appears here">
+      <div class="bar" style="margin-top:10px">
+        <input type="text" id="saveName" placeholder="Name" aria-label="Name for this universe" style="width:130px">
+        <button id="save">Save</button>
+      </div>
+      <div class="bar" style="margin-top:8px">
+        <select id="saved" aria-label="Saved universes"><option value="">Saved universes</option></select>
+        <button id="load">Load</button><button id="forget">Delete</button>
+      </div>
+    </details>
+
+    <details class="card" id="research">
+      <summary class="section">Research mode</summary>
+      <div class="grid2">
+        <label class="field wide">Experiment<select id="exp"></select></label>
+        <label class="field">Seeds<input type="number" id="expSeeds" min="1" max="50"></label>
+        <label class="field">Seed prefix<input type="text" id="expPrefix" value="q"></label>
+      </div>
+      <div class="bar" style="margin-top:10px"><button id="expRun" class="primary">Run</button><button id="expCancel" hidden>Cancel</button><progress id="expProgress" max="1" value="0" hidden></progress></div>
+      <p id="expStatus" role="status" class="muted small"></p>
+      <p id="expQuestion"></p>
+      <canvas id="expChart" width="960" height="400" role="img" aria-label="Experiment result; the same numbers are in the table below"></canvas>
+      <div class="tablewrap"><table id="expTable"></table></div>
+      <div class="bar"><button id="expCsv" disabled>Download CSV</button><button id="expLink">Copy link to this run</button></div>
+      <input type="text" id="expLinkText" readonly aria-label="Link to this experiment" style="margin-top:8px">
+      <p class="muted small">The same experiment, seed count and prefix give the same CSV on any machine. Fingerprint: <span id="expHash">–</span>. From a terminal: <code>npm run research -- E3 --seeds 3</code>.</p>
+    </details>
+
+    <p class="tech tail">Tick <span id="tick">0</span> · <span id="fps">–</span> fps · rift length <span id="riftLength">0</span> · state hash <span id="hash">–</span>. Keys: space pauses; while paused, "." steps a tick and "v" a vote.</p>
+  </aside>
 </div>
-<div class="bar">
-  <button id="shareCopy">Copy link</button>
-  <button id="metricsCsv">Download metrics CSV</button>
-  <input type="text" id="shareText" readonly aria-label="Share link" placeholder="A link to this universe, with everything you have done in it">
-  <input type="text" id="saveName" placeholder="Name" aria-label="Name for this universe" style="width:110px">
-  <button id="save">Save</button>
-  <select id="saved" aria-label="Saved universes"><option value="">Saved universes</option></select>
-  <button id="load">Load</button>
-  <button id="forget">Delete</button>
-</div>
-<div class="bar">
-  <label>Scenario <select id="scenario"><option value="">Free play</option></select></label>
-  <button id="retry" hidden>Retry</button>
-  <label><input type="checkbox" id="size"> Dot size = persuadability</label>
-</div>
-<section id="scenarioPanel" hidden>
-  <strong id="scTitle"></strong> <span id="scCosmology"></span>
-  <p id="scBrief"></p>
-  <p><strong>Goal:</strong> <span id="scGoal"></span>. <span id="scHint"></span></p>
-  <div>
-    <progress id="scProgress" max="1" value="0"></progress> <span id="scShare"></span>
-    &middot; Time left <span id="scTime"></span> s
-    &middot; Whispers <span id="scWhispers">0</span>
-    &middot; Collateral rift cells <span id="scCollateral">0</span>
-  </div>
-  <div id="result" role="status" hidden></div>
-</section>
-<canvas id="world" width="1600" height="900"></canvas>
-<div class="bar" style="margin-top:8px">
-  <span>Level 0 <span id="legend"></span> <span id="levelMax">31</span></span>
-  <span>Tick <span id="tick">0</span></span>
-  <span><span id="fps">–</span> fps</span>
-  <span id="engine"></span>
-  <span id="network"></span>
-  <span id="stats"></span>
-  <span>Rift length <span id="riftLength">0</span></span>
-  <span>Hash <span id="hash">–</span></span>
-</div>
-<div>Click the world to inspect an agent. Fog is an unobserved object in a world without persistence; "Sight" darkens the cells nobody is watching. Space pauses; while paused, "." steps a tick and "v" steps a vote.</div>
-<section id="inspector" hidden>
-  <strong id="title"></strong> <button id="close">Close</button>
-  <div id="traits"></div>
-  <div id="whisper">
-    <strong>Whisper</strong>
-    <select id="wLaw"></select>
-    <select id="wLevel"></select>
-    <button id="wGo">Whisper to this agent</button>
-    <span id="wState"></span>
-  </div>
-  <table><thead><tr><th>Law</th><th>Belief</th><th>Committed</th><th>Stable steps</th></tr></thead><tbody id="beliefs"></tbody></table>
-  <table id="heardTable"><thead id="heardHead"></thead><tbody id="heard"></tbody></table>
-  <table id="messageTable"><thead><tr><th>Recent message from</th><th>Kind</th><th>Vote step</th></tr></thead><tbody id="messages"></tbody></table>
-</section>
-<h3>Metrics</h3>
-<div>Time to consensus: <span id="consensus"></span></div>
-<div id="charts"></div>
-<details id="research">
-  <summary>Research mode</summary>
-  <div class="bar">
-    <label>Experiment <select id="exp"></select></label>
-    <label>Seeds <input type="number" id="expSeeds" min="1" max="50" style="width:56px"></label>
-    <label>Seed prefix <input type="text" id="expPrefix" value="q" style="width:80px"></label>
-    <button id="expRun">Run</button>
-    <button id="expCancel" hidden>Cancel</button>
-    <progress id="expProgress" max="1" value="0" hidden></progress>
-    <span id="expStatus" role="status"></span>
-  </div>
-  <p id="expQuestion"></p>
-  <canvas id="expChart" width="960" height="400" role="img" aria-label="Experiment result; the same numbers are in the table below"></canvas>
-  <table id="expTable"></table>
-  <div class="bar">
-    <button id="expCsv" disabled>Download CSV</button>
-    <button id="expLink">Copy link to this run</button>
-    <input type="text" id="expLinkText" readonly aria-label="Link to this experiment">
-    <span>Fingerprint <span id="expHash">–</span></span>
-  </div>
-  <p>The same experiment, seed count and prefix give the same CSV on any machine; the fingerprint lets you check. From a terminal: <code>npm run research -- E3 --seeds 3</code>.</p>
-</details>
 <script type="module" src="src/ui/main.js"></script>
 </body>
 </html>

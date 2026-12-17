@@ -98,9 +98,11 @@ function onWorker({ data }) {
     showInspector(data.inspected);
     showWhisper(data);
     showSession(data.session);
-    $('network').textContent = data.cutX === null ? 'Network whole' : 'Network CUT';
-    $('consensus').textContent = LAWS.map((id, l) => `${id}: ${data.consensus[l] === null ? 'not reached' : `tick ${data.consensus[l]}`}`).join(', ');
-    $('stats').textContent = `${s.distinct} distinct values, most common is level ${s.top} (${Math.round(s.share * 100)}% of agents)`;
+    $('network').textContent = data.cutX === null ? 'Network connected' : 'Network cut: the two halves vote separately';
+    $('network').className = data.cutX === null ? '' : 'state-cut';
+    $('clock').textContent = Math.floor(data.tick / 60);
+    $('consensus').textContent = LAWS.map((id, l) => `${LAW_NAMES[id]} ${data.consensus[l] === null ? 'not yet' : `${(data.consensus[l] / 60).toFixed(1)} s`}`).join(', ');
+    $('stats').textContent = `${s.distinct} different value${s.distinct === 1 ? '' : 's'} in force; the most common is level ${s.top} (${Math.round(s.share * 100)}% of agents)`;
   }
 }
 
@@ -111,9 +113,25 @@ $('splitBrain').onchange = () => restart();
 $('liars').onchange = () => restart();
 $('seed').onkeydown = (e) => { if (e.key === 'Enter') restart(); };
 $('scenario').onchange = (e) => (e.target.value ? playScenario(e.target.value) : restart());
+const LAW_HELP = {
+  gravity_strength: 'How hard things fall.', friction: 'How quickly motion slows down.', gravity_angle: "Which way 'down' points.",
+  speed_limit: 'How fast anything may move.', persistence: 'Whether things nobody is watching keep existing.',
+};
+const tabs = LAWS.map((id, l) => {
+  const b = document.createElement('button');
+  b.className = 'tab'; b.role = 'tab'; b.textContent = LAW_NAMES[id];
+  b.onclick = () => { $('law').value = l; $('law').dispatchEvent(new Event('change')); };
+  $('lawTabs').append(b);
+  return b;
+});
 function showLegend() {
-  const levels = scene ? scene.config.laws[LAWS[view.law]].levels : 32;
-  $('levelMax').textContent = levels - 1;
+  const id = LAWS[view.law], law = scene ? scene.config.laws[id] : null, levels = law ? law.levels : 32;
+  $('levelMin').textContent = law ? `0 (${describeLaw(law, 0)})` : 0;
+  $('levelMax').textContent = law ? `${levels - 1} (${describeLaw(law, levels - 1)})` : levels - 1;
+  $('legendNote').textContent = law && law.circular ? 'Directions wrap around: the last level sits next to the first.' : '';
+  tabs.forEach((b, l) => b.setAttribute('aria-selected', String(l === view.law)));
+  $('law').value = view.law;
+  $('lawHelp').innerHTML = `<b>${LAW_NAMES[id]}.</b> ${LAW_HELP[id]} The map colours each region by the value it has voted for.`;
 }
 $('law').onchange = (e) => { view.law = Number(e.target.value); showLegend(); };
 $('wLaw').onchange = (e) => fillLevels(Number(e.target.value));
@@ -129,7 +147,7 @@ $('numbers').onchange = (e) => { view.numbers = e.target.checked; };
 $('speed').onchange = (e) => send({ type: 'speed', speed: Number(e.target.value) });
 function setPaused(value) {
   paused = value;
-  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  $('pause').textContent = paused ? 'Play' : 'Pause';
   send({ type: 'pause', paused });
   $('step').disabled = $('vote').disabled = !paused;
 }
@@ -226,6 +244,7 @@ function showScenario(sc) {
   $('heal').disabled = !!sc && !sc.allow.includes('heal');
   $('result').hidden = true;
   if (!sc) return;
+  $('puzzles').open = true;
   $('scTitle').textContent = sc.title;
   $('scCosmology').textContent = `(${sc.cosmology})`;
   $('scBrief').textContent = sc.brief;
@@ -289,6 +308,9 @@ function render(now) {
   if (scene && frame) { const t0 = performance.now(); draw(ctx, scene, frame, view, now); drawMs = 0.9 * drawMs + 0.1 * (performance.now() - t0); if (now - chartsAt > 250) { drawCharts(charts, frame.samples, view.law, scene.config.laws[LAWS[view.law]].levels); chartsAt = now; } }
   requestAnimationFrame(render);
 }
+try { if (localStorage.getItem('quorum:intro') === 'closed') $('intro').open = false; } catch { /* storage off: the intro stays open */ }
+$('intro').addEventListener('toggle', () => { try { localStorage.setItem('quorum:intro', $('intro').open ? 'open' : 'closed'); } catch { /* ignore */ } });
+showLegend();
 const wanted = params.get('scenario'), shared = decodeShare(params.get('u'));
 listSaved();
 initResearch(params);
