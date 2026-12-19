@@ -1,6 +1,6 @@
 // Shared by the quorum protocols.
 
-// Section 7.4: a majority of the full membership, unless split-brain is on.
+// A quorum is a majority of the full membership, unless split-brain is on (then: a majority of the agent's own group).
 export function quorum(world, agent) {
   const size = world.config.protocol.splitBrain
     ? world.groups.sizes[world.groups.group[agent]]

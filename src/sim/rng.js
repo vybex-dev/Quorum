@@ -1,4 +1,5 @@
-// Seeded PRNG (sfc32). All simulation randomness goes through this.
+// Seeded pseudo-random numbers (the sfc32 generator). All randomness in the simulation comes from here, never from
+// Math.random(), so a seed always gives the same universe. The Rust core has the same generator (core/src/rng.rs).
 export function createRng(seed) {
   let h = 1779033703 ^ seed.length;
   for (let i = 0; i < seed.length; i++) {

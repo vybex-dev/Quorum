@@ -13,7 +13,7 @@ const gossip = (o = {}) => makeConfig({ ...o, protocol: { name: 'gossip', ...(o.
 test('the compiled WebAssembly core reproduces the JavaScript universe, hash for hash', () => {
   const config = gossip({ seed: 'quorum-0001' });
   const js = createWorld(config), wasm = new WasmWorld(core, config);
-  // Objects match exactly until one collapses out of a fog (see docs/decisions.md, M8), which here happens after tick 7400.
+  // Objects match exactly until one collapses out of a fog (see docs/decisions.md, "Rust core"), which here happens after tick 7400.
   for (const t of [1, 6, 100, 1000, 3000, 3001, 5000]) {
     while (js.tick < t) tickWorld(js);
     wasm.advance(t - wasm.tick);

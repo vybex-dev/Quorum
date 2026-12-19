@@ -1,8 +1,8 @@
 // Research panel: runs an experiment in its own worker, draws the result, offers the CSV and a link that reruns it.
 import { experiments } from '../sim/experiments.js';
 import { colour } from './render.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const PALETTE = ['#56B4E9', '#E69F00', '#009E73', '#CC79A7', '#F0E442', '#D55E00', '#0072B2']; // Okabe-Ito, colour-blind safe
 const FONT = '12px system-ui, sans-serif';
 
@@ -168,7 +168,7 @@ export function initResearch(params) {
     $('expCsv').disabled = true;
     $('expStatus').textContent = 'Running…';
     $('expLinkText').value = link();
-    worker = new Worker(new URL('../research-worker.js', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('../workers/research.worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') { $('expProgress').value = data.done / data.total; $('expStatus').textContent = `${data.done} of ${data.total} runs`; return; }
       csv = data.csv; last = { id, seeds, prefix };

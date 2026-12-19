@@ -1,4 +1,4 @@
-// Scenarios (section 9.3). Each one fixes a universe, a goal and a time limit, and the Prophet's only tool is the whisper.
+// Scenarios (the "Puzzles"). Each one fixes a universe, a goal and a time limit, and the Prophet's only tool is the whisper.
 // Pure simulation code: the headless runner and the tests use it as the browser does.
 import { makeConfig, LAWS, LAW, describeLaw } from './config.js';
 import { createWorld } from './world.js';

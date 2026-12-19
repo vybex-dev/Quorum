@@ -1,10 +1,14 @@
+// The balls. Each ball obeys the five laws as committed by the agent that rules the cell it is in:
+// gravity strength and direction accelerate it, friction slows it, the speed limit caps it. Where persistence is off and
+// nobody is watching, a ball dissolves into a growing fog of possible positions and snaps back when observed.
+// Balls never influence votes; they exist so the laws are visible.
 import { agentAt, cellAt } from './field.js';
 import { levelToValue, LAW } from './config.js';
 
 export const DT = 1 / 60;
 const BASE_GRAVITY = 600;
 
-// Superposition (section 8.3). `fog` is the variance of an unobserved object's position, 0 when it is a normal object.
+// Superposition (the persistence law). `fog` is the variance of an unobserved object's position, 0 when it is a normal object.
 const FOG_START = 100; // units², a standard deviation of 10
 const FOG_RATE = 1500; // units² per second
 const FOG_MAX = 90000; // standard deviation 300

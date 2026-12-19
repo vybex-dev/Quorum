@@ -1,4 +1,4 @@
-# Quorum core (Rust), milestone M8
+# Quorum core (Rust)
 
 A Rust port of the gossip universe, compiled to WebAssembly (`src/sim/quorum_core.wasm`) to run up to 20,000 agents in the browser. It has no dependencies except `libm` (pure-Rust maths, so every browser gets the same bits).
 
@@ -8,7 +8,7 @@ A Rust port of the gossip universe, compiled to WebAssembly (`src/sim/quorum_cor
 
 - `tests/parity.rs`: eleven universes (all four topologies, median rule, message drop, liars, inputs, cut and heal) must give the same state hash as the JavaScript simulation. Regenerate the reference with `npm run core:reference` after changing the JavaScript simulation.
 - `tests/core.rs`: spatial hash against brute force (with ties), determinism, whisper rules, cut and heal, moving agents, a 20,000-agent world, the C interface.
-- `test/m8.test.js` (Node, in the main test run) checks the compiled `.wasm` itself against the JavaScript simulation.
+- `test/wasm-core.test.js` (Node, in the main test run) checks the compiled `.wasm` itself against the JavaScript simulation.
 - Native speed, 20,000 agents, 100 objects, one core: 0.78 ms per tick, 1.67 ms with moving agents. 60 ticks per second needs 16.7 ms.
 
 ## Interface
@@ -17,4 +17,4 @@ A Rust port of the gossip universe, compiled to WebAssembly (`src/sim/quorum_cor
 
 ## Limits
 
-Gossip only. Raft, Paxos and PBFT stay in JavaScript (see docs/decisions.md, M8).
+Gossip only. Raft, Paxos and PBFT stay in JavaScript (see "Rust core" in docs/decisions.md).

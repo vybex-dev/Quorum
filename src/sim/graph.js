@@ -1,9 +1,9 @@
-// Topologies (section 6.3). All start from each agent's nearest neighbours in space.
+// Network topologies: who talks to whom. All start from each agent's nearest neighbours in space.
 //   knn:         nothing else, a pure spatial lattice
 //   small-world: a fraction `rewire` of the links go to random agents instead
 //   clustered:   four spatial blocks; links stay inside a block, plus each agent has a chance `bridge` of one link out
 //   islands:     four blocks with no links between them except `bridges` links joining neighbouring islands in a ring
-// The default, small-world, draws exactly what it always has, so earlier universes are unchanged.
+// The default, small-world, draws exactly what it always has, so universes made before the other topologies existed are unchanged.
 export function buildGraph(x, y, { topology = 'small-world', k, rewire, latency, bridge = 0.04, bridges = 3 }, rng) {
   const n = x.length;
   const links = Array.from({ length: n }, () => new Map()); // neighbour -> latency in protocol steps

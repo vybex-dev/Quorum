@@ -18,7 +18,7 @@ function lab(levels = {}, { objects = 1, watched = true } = {}) {
 }
 const run = (world, ticks) => { for (let i = 0; i < ticks; i++) stepPhysics(world); return world; };
 
-test('there are five laws with the ranges of section 6.4', () => {
+test('there are five laws with the documented ranges', () => {
   const { laws } = makeConfig();
   assert.equal(LAWS.length, 5);
   assert.equal(laws.gravity_angle.levels, 16);

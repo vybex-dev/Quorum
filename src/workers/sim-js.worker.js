@@ -1,10 +1,24 @@
-import { makeConfig, LAWS } from './sim/config.js';
-import { createWorld, tickWorld, kick, cut, heal, whisper, replayInput } from './sim/world.js';
-import { samplesToCsv } from './sim/csv.js';
-import { startScenario, updateSession, GOAL_SHARE, HOLD_TICKS } from './sim/scenarios.js';
-import { lawStats, stateHash, sample } from './sim/metrics.js';
-import { computeRifts } from './sim/rifts.js';
-import { inspectAgent } from './sim/inspect.js';
+// The simulation worker (JavaScript engine). It owns the world, runs it at the chosen speed and sends the page a snapshot
+// after every batch of ticks. The page never touches the world directly: it only sends the messages below.
+// src/workers/sim-wasm.worker.js speaks exactly the same messages for the Rust core, so the page does not care which runs.
+//
+// Page -> worker                                         Worker -> page
+//   init { overrides, inputs }  new free-play universe     init   static facts: positions, links, field, config, scenario
+//   scenario { id, inputs }     start a puzzle             frame  everything that changes: beliefs, laws in force, balls,
+//   pause { paused } / speed { speed }                            rifts, chart samples, inspected agent, puzzle progress
+//   step / vote                 advance one tick / one vote  inputs the log of player actions (for share links)
+//   select { agent }            inspect an agent           csv    the metrics file
+//   whisper { agent, law, level } / cut / heal / kick      the player's powers (all logged, so a universe can be replayed)
+//   inputs / csv                ask for the log / the file
+//
+// Wall-clock time only decides how many ticks to run per animation frame; it never enters the simulation itself.
+import { makeConfig, LAWS } from '../sim/config.js';
+import { createWorld, tickWorld, kick, cut, heal, whisper, replayInput } from '../sim/world.js';
+import { samplesToCsv } from '../sim/csv.js';
+import { startScenario, updateSession, GOAL_SHARE, HOLD_TICKS } from '../sim/scenarios.js';
+import { lawStats, stateHash, sample } from '../sim/metrics.js';
+import { computeRifts } from '../sim/rifts.js';
+import { inspectAgent } from '../sim/inspect.js';
 
 let session = null, lastWhisper = null, pending = []; // pending: logged inputs still to be replayed
 let world, paused = false, speed = 1, last = null, owed = 0, checkpoint = null, selected = null, samples = [], consensus = LAWS.map(() => null);

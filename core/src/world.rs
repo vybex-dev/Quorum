@@ -62,7 +62,7 @@ pub struct Params {
     pub mutation: f64,
     pub commit_after: u8,
     pub objects: usize,
-    pub move_speed: f64, // units per second; 0 keeps agents where they were born (the M0 to M7 behaviour)
+    pub move_speed: f64, // units per second; 0 keeps agents where they were born (the original behaviour)
     pub events: Vec<Event>,
 }
 
@@ -358,7 +358,7 @@ impl World {
                             let d = (self.delay[e] as usize).min(step);
                             values.push(self.history[(step - d + depth) % depth][law][self.to[e] as usize]);
                         }
-                        // Section 7.5: look at a random sample of neighbours, without repeats.
+                        // Look at a random sample of neighbours, without repeats.
                         if size > 0 && values.len() - 1 > size {
                             let len = values.len();
                             for a in 1..=size {
@@ -382,7 +382,7 @@ impl World {
         self.step += 1;
     }
 
-    // ---- moving agents (new in M8) ------------------------------------------------------------------------------
+    // ---- moving agents ------------------------------------------------------------------------------
 
     // Agents drift as a seeded random walk and bounce off the walls. Links are social ties, so they stay with the agent;
     // only the physics field (which agent owns which cell) and the observed cells change. Own random stream, so a world
@@ -705,7 +705,7 @@ fn collide(a: &mut Object, b: &mut Object) {
     b.vx += (j / b.m) * nx; b.vy += (j / b.m) * ny;
 }
 
-// Topologies of section 6.3, drawing from the rng in the order src/sim/graph.js does. Returns the graph in CSR form.
+// Network topologies, drawing from the rng in the order src/sim/graph.js does. Returns the graph in CSR form.
 fn build_graph(p: &Params, x: &[f64], y: &[f64], grid: &Grid, rng: &mut Rng) -> (Vec<u32>, Vec<u32>, Vec<u8>) {
     let n = x.len();
     let mut links: Vec<Vec<(u32, u8)>> = vec![Vec::new(); n];

@@ -1,3 +1,6 @@
+// Numbers measured from a world: per-law statistics, the state hash used to prove two runs are identical,
+// spatial domains, and the row of live metrics behind the charts and the metrics CSV. Read-only: nothing here changes a world.
+
 export function lawStats(values) {
   const counts = new Map();
   let sum = 0;
@@ -46,7 +49,7 @@ export function countDomains({ cols, rows, owner }, committed) {
   return domains;
 }
 
-// One row of the section 11 metrics. flipsBefore / votes give the flip rate since the last sample.
+// One row of the live metrics (charts and CSV). flipsBefore / votes give the flip rate since the last sample.
 export function sample(world, riftLength, previous) {
   const { agents, field, groups, config } = world;
   const n = agents.x.length, middle = config.world.width / 2;

@@ -1,4 +1,8 @@
-// Message passing for the quorum protocols. A message travels the shortest path of up links.
+// Message passing for the quorum protocols (Raft, Paxos, PBFT). Gossip does not use it.
+// A message travels the shortest path over links that are up, and arrives after the sum of the link delays.
+// A cut or a heal changes which links are up, so the routes are recomputed (reroute). Messages in flight when a cut
+// happens are lost.
+// Note: routes() stores a distance for every pair of agents (n x n), which is why these protocols stop at 2,000 agents.
 export function routes(graph) {
   const n = graph.length;
   const dist = new Int16Array(n * n).fill(-1);

@@ -1,4 +1,4 @@
-// Research mode (section 11). Each experiment is a grid of conditions run over several seeds, one CSV row per run.
+// Research mode. Each experiment is a grid of conditions run over several seeds, one CSV row per run.
 // Pure simulation code with no clock and no rendering: the Node runner and the browser worker both call it, and the
 // same experiment id, seed count and seed prefix always give the same rows.
 import { makeConfig, LAWS, LAW } from './config.js';

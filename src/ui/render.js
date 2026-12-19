@@ -1,3 +1,6 @@
+// Draws the map on the canvas, once per screen refresh: coloured field cells (the law in force), rifts (glowing lines where
+// regions disagree), links, agents, balls, fog and the optional overlays. Pure drawing: it reads the scene and the latest
+// frame and never changes them. Above 5,000 field cells it switches to cheaper drawing so 20,000 agents stay smooth.
 // Viridis stops: perceptually uniform and colour-blind safe.
 const STOPS = [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
 export function colour(t) {

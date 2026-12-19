@@ -1,92 +1,90 @@
-# Quorum (milestone M8)
+# Quorum
 
-A universe where five physical laws are decided by agents voting: gravity strength, friction, gravity direction, speed limit and persistence. You are the Prophet: your only power is to whisper a belief to one agent.
+**A universe where the laws of physics are decided by vote.**
+
+Two hundred agents each hold an opinion about how physics should work: how strong gravity is, which way it points, how much friction there is, how fast things may move, and whether unobserved things keep existing. They talk to their neighbours and vote. Whatever a region settles on becomes the law there, and balls bouncing through the map obey it.
+
+You are the **Prophet**. Your only power is to whisper a belief to one agent. What happens next depends on *how the agents agree*, and Quorum lets you swap that mechanism (the "cosmology") between four real distributed-consensus ideas:
+
+| Cosmology | Idea behind it | What you will see |
+|---|---|---|
+| **Democracy** | Gossip: copy your neighbours | Beautiful, but a lone whisper is talked out of again |
+| **Monarchy** | Raft: an elected leader decides | One agent's belief barely matters; the plurality rules |
+| **Senate** | Paxos: proposals need a majority | One persuaded agent can put a law to a vote |
+| **Paranoia** | PBFT: survives liars, needs ⅔ | 30% liars: fine. 34% liars: nothing is ever decided again |
+
+Cut the network in half and heal it, add liars, and watch reality argue with itself.
 
 ## Run it
 
-1. Install Node.js 20 or newer (the LTS version from nodejs.org).
-2. Open a terminal in this folder. There is no `npm install` step.
-3. `npm test` should report 108 passing tests (about 90 seconds).
-4. `npm start`, then open http://localhost:8000. Stop with Ctrl+C.
+You need [Node.js](https://nodejs.org) 20 or newer. There is **no `npm install`**: the project has no dependencies.
 
-Opening index.html by double-clicking does not work: browsers block modules and workers on file:// pages.
+```
+npm start          # then open http://localhost:8000
+npm test           # 108 tests, about 2.5 minutes
+```
 
-## Scale (M8)
+Opening `index.html` by double-clicking does not work: browsers block modules and workers on `file://` pages.
 
-Set "Agents" up to 20,000, or tick "Moving agents". Above 2,000 agents, or with moving agents, the simulation runs in a Rust core compiled to WebAssembly (`core/`, built file `src/sim/quorum_core.wasm`, already included). That engine runs Democracy (gossip) only: Monarchy, Paranoia and Senate send real messages between all pairs of agents and stay in JavaScript, up to 2,000 agents. Scenarios are JavaScript too. The page says which engine is running ("Engine: ..." under the world).
+## Try this first
 
-- With 200 agents the Rust core produces the same universe as the JavaScript one (same hashes). `?engine=wasm` forces it.
-- At 20,000 agents the dots become small squares (zealots larger, white-ringed), the field is drawn as an image and rifts as thin lines.
-- Moving agents take a seeded random walk (40 units per second); their links are social ties and go with them; the law at a point is still the nearest agent's.
-- Measured in headless Chromium on a 2-core machine with software rendering: 38 to 48 fps at 20,000 agents, 44 to 47 with moving agents (target: 30). Real graphics hardware should do better.
-- To rebuild the WebAssembly file after changing `core/`: install Rust, `rustup target add wasm32-unknown-unknown`, then `npm run core:wasm`. `npm run core:test` runs the Rust tests, which compare the core with the JavaScript simulation.
+1. Press **Cut network** and watch a glowing *rift* appear where the two halves disagree. Press **Heal**.
+2. Click any dot to meet that agent. Pick a law and level, and **Whisper** it.
+3. Open **Puzzles**, choose *The Lone Prophet*, and try to flip gravity with as few whispers as possible.
+4. Open **Shape the universe**, pick *Paranoia*, and raise **Liars %** from 30 to 34.
 
-## Controls
+## Where to go next
 
-- Cell colour: law in force there. Dot colour: that agent's belief. White-ringed square: zealot.
-- Glowing lines are rifts: thicker and brighter means a bigger difference, summed over all five laws.
-- "Show" picks the law drawn on the map and in the charts. Gravity direction is drawn as arrows (level 0 pulls down, then clockwise, 16 steps). Speed limit is 50 to 2000 units/s, so a low-limit region slows every ball that enters it.
-- Persistence: where it is off and no observer is within 120 units, a ball dissolves into a growing white fog. It snaps back to one spot, drawn from that fog, as soon as it is watched or the law turns on. "Sight" darkens the cells nobody watches (about 1 agent in 10 is an observer).
-- "Levels" prints each belief as a number. Click the world to inspect an agent.
-- The network is cut down the middle at tick 3000 and healed at tick 9000 (50 s and 150 s at speed 1). "Cut network" and "Heal" do it on demand. Clicks are not saved in the URL.
-- The metrics panel follows the law chosen under "Show". Point at a chart to read old values.
-- "Cosmology" picks the protocol. A white diamond marks a Raft leader or a Paxos proposer. "Split-brain" lets each side of a cut form its own majority.
-- "Paranoia (PBFT)" needs more than two thirds of all agents to agree. A white diamond marks the current primary. "Liars %" turns that share of agents into Byzantine liars, drawn as red-outlined triangles (shape, not just colour). Liars send different beliefs to different neighbours, vote for a shared poison value, and set their own corner of the world to whatever they believe. Try 30% (the world copes) against 34% (nothing is ever committed again). A 62/38 cut leaves both halves frozen, because neither reaches two thirds.
-- `node scripts/compare.js 10` measures the three cosmologies side by side.
-- **Whispering.** Click an agent, pick a law and a level in the "Whisper" row of the inspector, press the button. The agent takes it up with probability equal to its persuadability (tick "Dot size = persuadability" to see it; zealots never listen). One whisper every 2 seconds (120 ticks). What happens next is up to the cosmology: in Democracy (gossip) a lone whisper is talked out of it again, in the Senate (Paxos) one persuaded agent can put it to a vote, in Monarchy (Raft) and Paranoia (PBFT) only the plurality of beliefs counts.
-- **Scenarios.** The "Scenario" menu has five puzzles: The Lone Prophet, Swing Vote, Frozen Realm, Plurality Rule, Byzantine Invasion. Each states a goal (95% of agents committed to a target value, held for 3 seconds) and a time limit. Score = 1000 less 2 per second, 75 per whisper and 1 per collateral rift cell (rifts on laws other than the target), 0 if you run out of time. The link `?scenario=swing-vote` opens one directly. Cut and Heal are locked in scenarios, except Heal in Frozen Realm.
-- Space pauses. While paused, "." steps one tick and "v" steps one vote.
-- **Sharing.** "Copy link" makes a link to this universe: the config (as a difference from the defaults) plus everything you did in it, whispers, kicks, cuts and heals. Opening the link replays it tick for tick. "Save" keeps the same thing in this browser under a name; "Load" and "Delete" manage the list. "Download metrics CSV" writes the live metrics (the last 5 minutes, one row per half second).
-- The seed, rule, cosmology and liar share are also in the plain URL, so a link recreates the starting universe.
+| I want to... | Read |
+|---|---|
+| understand the ideas (agents, beliefs, laws, cosmologies, rifts) | [docs/CONCEPTS.md](docs/CONCEPTS.md) |
+| understand the code and find where to change something | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| know why something was built the way it was | [docs/decisions.md](docs/decisions.md) |
+| publish it on the web for free | [docs/DEPLOY.md](docs/DEPLOY.md) |
+| see where the project could go | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| work on the Rust/WebAssembly core | [core/README.md](core/README.md) |
 
-## Research mode
+## What is in the box
 
-Open "Research mode" under the world, pick an experiment, choose a number of seeds and press Run. It runs in its own worker, so the page stays usable, then draws a chart (the numbers are on the chart and in a table underneath) and offers the CSV. "Copy link to this run" gives a link that sets up and runs exactly that experiment when opened, for example `?experiment=E3&seeds=3&prefix=q`. The same experiment, seed count and prefix give the same CSV on any machine, and the fingerprint shown under the table lets you check.
+```
+index.html     the page (HTML only; styles are in src/ui/styles.css)
+src/sim/       the simulation: pure logic, no screen and no clock
+src/workers/   web workers that run the simulation off the main thread
+src/ui/        everything on the page: map, panels, controls
+core/          a Rust version of Democracy, compiled to WebAssembly for up to 20,000 agents
+test/          the Node test suite          scripts/   command-line tools
+docs/          the documentation
+```
+
+## Features at a glance
+
+- **Four cosmologies**, five laws, up to 2,000 agents in JavaScript and **20,000 agents** in the Rust/WebAssembly engine (Democracy only; the page picks the engine for you).
+- **Five puzzles** with a goal, a time limit and a score. `?scenario=swing-vote` opens one directly.
+- **Share links and saved universes.** A link holds the settings *and everything you did*, and replays it tick for tick on any machine.
+- **Research mode** runs five experiments (E1 to E5) in the browser or from a terminal, and gives the same CSV on every machine (check the fingerprint).
+- **Fully deterministic**: the same seed and settings always give the same universe. All randomness is seeded.
+
+## Command line
+
+```
+npm run research -- --list                   # the five experiments
+npm run research -- E3 --seeds 5 > e3.csv    # one experiment as CSV
+npm run research -- all --seeds 3 --dir results
+node scripts/compare.js 10                   # the cosmologies side by side
+npm run core:test                            # Rust tests (needs Rust)
+npm run core:wasm                            # rebuild the WebAssembly file (needs Rust)
+```
+
+### The five experiments
 
 | | Question | Default seeds |
 |---|---|---|
-| E1 | How long until 95% of agents agree, by topology (knn, small-world, clustered, islands) and cosmology? | 3 |
-| E2 | How much mutation can an agreed gossip universe take, and how much do zealots help? A phase diagram. | 3 |
-| E3 | How many liars can Paranoia take? Theory says a third: 66 of 200 works, 67 stops. | 3 |
+| E1 | How long until 95% of agents agree, by network shape and cosmology? | 3 |
+| E2 | How much random mutation can an agreed Democracy take, and how much do zealots help? | 3 |
+| E3 | How many liars can Paranoia take? (Theory: a third. 66 of 200 works, 67 stops.) | 3 |
 | E4 | After a cut and a heal, does one side win, do they compromise, or does the rift stay? | 5 |
-| E5 | How many whispers flip a law, as a function of how well connected the whispered agents are? | 5 |
+| E5 | How many whispers flip a law, depending on how well connected the whispered agents are? | 5 |
 
-The same experiments run from a terminal, with no graphics:
+## Keyboard
 
-    npm run research -- --list
-    npm run research -- E3 --seeds 5 > e3.csv
-    npm run research -- all --seeds 3 --dir results
-
-`node scripts/run.js 20 > results.csv`, `scripts/compare.js` and `scripts/liars.js` from earlier milestones still work.
-
-## Publish free on Vercel
-
-Quorum is a static site: there is nothing to build and no server.
-
-1. Put the folder in a GitHub repository (the steps under GitHub Pages below, up to `git push`).
-2. On vercel.com, sign in with GitHub, "Add New", "Project", pick the repository.
-3. Framework Preset: Other. Leave Build Command and Install Command empty. Output Directory: `.` (a dot). Press Deploy.
-4. The site is at `https://YOUR-PROJECT.vercel.app`. Every `git push` redeploys it.
-
-Without GitHub: `npx vercel --prod` in this folder, answering the prompts the same way. `vercel.json` already makes sure `.wasm` files are served correctly.
-
-## Publish free on GitHub Pages
-
-1. Create an empty public repository named `quorum` on github.com.
-2. In this folder:
-
-       git init -b main
-       git add .
-       git commit -m "Quorum M0"
-       git remote add origin https://github.com/YOUR-USERNAME/quorum.git
-       git push -u origin main
-
-3. In the repository: Settings, Pages, "Deploy from a branch", branch `main`, folder `/ (root)`, Save.
-4. After a minute or two the site is at https://YOUR-USERNAME.github.io/quorum/
-
-## Layout
-
-- `src/sim/` simulation, no rendering code
-- `src/worker.js` runs the simulation off the main thread
-- `src/ui/` drawing and controls
-- `test/`, `scripts/`, `docs/decisions.md`
+`Space` pauses. While paused: `.` steps one tick, `v` steps one vote. `Esc` closes the inspector.

@@ -1,4 +1,6 @@
-// Gossip voting: an agent looks at its own belief and its neighbours' (delayed) beliefs.
+// Democracy. Every vote, each agent looks at its own belief and at a few neighbours' (slightly delayed) beliefs and adopts
+// the most common one (plurality) or the middle one (median). It commits a belief once it has stayed unchanged for
+// `commitAfter` votes. There are no leaders and no messages: just neighbours influencing neighbours.
 export function plurality(values, own, rng) {
   const counts = new Map();
   let best = 0;
@@ -39,7 +41,7 @@ export function gossipStep(world) {
             if (!up || (drop > 0 && rng.float() < drop)) continue;
             values.push(history[(step - Math.min(delay, step) + depth) % depth][law][to]);
           }
-          // Section 7.5: look at a random sample of neighbours, without repeats.
+          // Look at a random sample of neighbours, without repeats.
           const size = config.protocol.sample;
           if (size && values.length - 1 > size) {
             for (let a = 1; a <= size; a++) {

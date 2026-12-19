@@ -1,4 +1,5 @@
-// Each cell obeys its nearest agent. Agents do not move in M0, so ownership is computed once.
+// The field: the map is a grid of cells, and each cell obeys its nearest agent. That agent's committed laws are the
+// laws in force there. Ownership is computed once; the Rust core recomputes it when agents move.
 export function buildField({ width, height, cell }, x, y) {
   const cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
   const owner = new Uint16Array(cols * rows);
@@ -25,7 +26,7 @@ export function agentAt(field, px, py) {
   return field.owner[cellAt(field, px, py)];
 }
 
-// Section 6.5: a cell is observed if its centre lies within the sight radius of at least one observer.
+// Observation (matters for the persistence law): a cell is observed if its centre lies within the sight radius of at least one observer.
 // Observers do not move, so this is computed once.
 export function observedCells(field, x, y, observer, radius) {
   const { cols, rows, cell } = field;

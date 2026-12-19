@@ -1,3 +1,13 @@
+// The world: createWorld(config) builds a universe, tickWorld(world) advances it by one tick (1/60 s).
+//
+// A world is one plain object holding everything: the agents (position, beliefs, committed laws...), the network
+// graph, the field (which agent rules which map cell), the balls, the protocol ("cosmology") that decides how agents
+// agree, and the log of player inputs. Nothing in here touches the screen or a clock, which is what makes a universe
+// reproducible from seed + config + input log.
+//
+// One tick = apply scheduled cut/heal events, run a protocol step every `stepInterval` ticks (a "vote"), then step the
+// physics. The player's few powers (kick, cut, heal, whisper) are functions at the bottom; each logs itself so that
+// replayInput can reproduce it.
 import { LAWS } from './config.js';
 import { createRng } from './rng.js';
 import { buildGraph, cutLinks, healLinks, findGroups } from './graph.js';
@@ -48,7 +58,7 @@ export function createWorld(config) {
 }
 
 // Exactly round(ratio * n) liars, chosen by a seeded shuffle. Draws nothing from the rng when there are none,
-// so universes without liars are identical to those of earlier milestones.
+// so universes without liars are identical to what they were before liars existed.
 function pickHonest(ratio, n, rng) {
   const honest = new Uint8Array(n).fill(1);
   const liars = Math.round(ratio * n);
@@ -106,7 +116,7 @@ export function heal(world) {
   applyEvent(world, event);
 }
 
-// The Prophet (section 9.2). One agent, one law, one level. The agent takes it up with probability equal to its
+// The Prophet's whisper: the player's only power. One agent, one law, one level. The agent takes it up with probability equal to its
 // persuadability (never a zealot); how far it spreads is up to the protocol and the network.
 // Only one whisper can be active at a time: the next one is allowed WHISPER_COOLDOWN ticks later.
 export const WHISPER_COOLDOWN = 120;

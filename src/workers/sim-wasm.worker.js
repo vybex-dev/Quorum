@@ -1,10 +1,10 @@
-// The simulation worker for the Rust core. It speaks the same messages as worker.js, so the page does not care which one runs.
+// The simulation worker for the Rust core. It speaks the same messages as sim-js.worker.js (listed at the top of that file), so the page does not care which one runs.
 // Gossip only, no scenarios. Large worlds (up to 20,000 agents) and moving agents live here.
-import { makeConfig, LAWS } from './sim/config.js';
-import { loadCore, WasmWorld } from './sim/wasm.js';
-import { lawStats, sample } from './sim/metrics.js';
-import { computeRiftsFlat } from './sim/rifts.js';
-import { samplesToCsv } from './sim/csv.js';
+import { makeConfig, LAWS } from '../sim/config.js';
+import { loadCore, WasmWorld } from '../sim/wasm.js';
+import { lawStats, sample } from '../sim/metrics.js';
+import { computeRiftsFlat } from '../sim/rifts.js';
+import { samplesToCsv } from '../sim/csv.js';
 
 export const MAX_AGENTS = 20000;
 let core = null, world = null, paused = false, speed = 1, last = null, owed = 0, selected = null, samples = [], consensus = [];

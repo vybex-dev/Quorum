@@ -1,3 +1,12 @@
+// The knobs of a universe, and the definition of the five laws.
+//
+// A config is a plain object (defaultConfig below). makeConfig(overrides) copies it and replaces whole sections, so
+// callers write only what differs: makeConfig({ seed: 'x', protocol: { name: 'raft' } }).
+// The same config + the same seed always produces the same universe (see docs/CONCEPTS.md, "Determinism").
+//
+// A *law* has a number of discrete *levels* (for example 32 levels of friction). Agents believe and vote on levels;
+// levelToValue turns a level into the real number the physics uses.
+
 export const LAWS = ['gravity_strength', 'friction', 'gravity_angle', 'speed_limit', 'persistence'];
 // Index of each law in the per-law arrays.
 export const LAW = Object.fromEntries(LAWS.map((id, i) => [id, i]));

@@ -1,4 +1,4 @@
-// Share links (section 10.5): a universe is a small JSON object in the URL.
+// Share links: a universe is a small JSON object in the URL.
 //   { c: config overrides, s: scenario id, i: input log }
 // The config is stored as the difference from the defaults, so most links are short.
 import { makeConfig } from './config.js';
